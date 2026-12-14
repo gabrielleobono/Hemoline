@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/blood_compatibility.dart';
+import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
 import '../../data/models/hospital.dart';
 
@@ -36,12 +37,11 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
   BloodGroup? _bloodGroup;
   Hospital? _hospital;
   int _unitsNeeded = 1;
+  String _criticality = 'high';
 
   final _departmentController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _caregiverCodeController = TextEditingController();
 
-  bool _isCaregiver = false;
   bool _isSubmitting = false;
   String? _errorMessage;
 
@@ -49,7 +49,6 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
   void dispose() {
     _departmentController.dispose();
     _phoneController.dispose();
-    _caregiverCodeController.dispose();
     super.dispose();
   }
 
@@ -78,8 +77,10 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
         bloodGroup,
       ).map((g) => g.label).toList();
 
-      final isVerifiedCaregiver =
-          _isCaregiver && _caregiverCodeController.text.trim().isNotEmpty;
+      // Le badge vérifié vient uniquement du profil, validé par un
+      // administrateur dans le back-office : les règles Firestore refusent
+      // toute alerte `medical_staff` d'un compte non vérifié.
+      final isVerifiedCaregiver = profile?.isVerifiedMedicalStaff ?? false;
 
       final contactPhone = _phoneController.text.trim().isNotEmpty
           ? _phoneController.text.trim()
@@ -91,7 +92,7 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
             'recipientBloodGroup': bloodGroup.label,
             'compatibleGroups': compatible,
             'units': _unitsNeeded,
-            'criticality': 'high',
+            'criticality': _criticality,
             'hospitalId': hospital.id,
             'location': hospital.location,
             'createdBy': user.uid,
@@ -309,6 +310,30 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
             ],
           ),
 
+          const SizedBox(height: 24),
+
+          Text(
+            "Niveau d'urgence",
+            style: TextStyle(
+              color: palette.textPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 'medium', label: Text('Normal')),
+              ButtonSegment(value: 'high', label: Text('Urgent')),
+              ButtonSegment(value: 'critical', label: Text('Critique')),
+            ],
+            selected: {_criticality},
+            onSelectionChanged: _isSubmitting
+                ? null
+                : (value) => setState(() => _criticality = value.first),
+          ),
+
           const SizedBox(height: 28),
 
           Row(
@@ -434,71 +459,8 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
 
           const SizedBox(height: 24),
 
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: palette.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: palette.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.shield_outlined,
-                      color: AppColors.info,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Alerte Citoyenne Immédiate',
-                        style: TextStyle(
-                          color: palette.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Diffusion directe aux donneurs compatibles',
-                  style: TextStyle(color: palette.textSecondary, fontSize: 12),
-                ),
-                Divider(color: palette.border, height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Vous êtes soignant ? Ajouter un code de validation',
-                        style: TextStyle(
-                          color: palette.textPrimary,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    Switch(
-                      value: _isCaregiver,
-                      activeThumbColor: AppColors.primary,
-                      onChanged: (val) => setState(() => _isCaregiver = val),
-                    ),
-                  ],
-                ),
-                if (_isCaregiver) ...[
-                  const SizedBox(height: 8),
-                  _buildTextField(
-                    palette: palette,
-                    controller: _caregiverCodeController,
-                    hintText: 'Code professionnel de santé',
-                    icon: Icons.verified_user_outlined,
-                  ),
-                ],
-              ],
-            ),
+          _AlertBadgeNotice(
+            profile: ref.watch(userProfileProvider).asData?.value,
           ),
 
           if (_errorMessage != null) ...[
@@ -634,6 +596,78 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
           borderRadius: BorderRadius.all(Radius.circular(12)),
           borderSide: BorderSide(color: AppColors.primary, width: 1.5),
         ),
+      ),
+    );
+  }
+}
+
+/// Explique quel badge portera l'alerte. Le statut « soignant vérifié » est
+/// attribué par l'équipe VitalLink depuis le back-office : rien à saisir ici.
+class _AlertBadgeNotice extends StatelessWidget {
+  const _AlertBadgeNotice({required this.profile});
+
+  final UserProfile? profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final verified = profile?.isVerifiedMedicalStaff ?? false;
+    final pending = profile?.isPendingMedicalStaff ?? false;
+    final accent = verified ? AppColors.success : AppColors.info;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                verified ? Icons.verified_user : Icons.shield_outlined,
+                color: accent,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  verified
+                      ? 'Alerte médicale vérifiée'
+                      : 'Alerte Citoyenne Immédiate',
+                  style: TextStyle(
+                    color: palette.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Diffusion directe aux donneurs compatibles',
+            style: TextStyle(color: palette.textSecondary, fontSize: 12),
+          ),
+          Divider(color: palette.border, height: 20),
+          Text(
+            verified
+                ? 'Votre compte soignant est vérifié : cette alerte portera '
+                      'le badge « vérifié ».'
+                : pending
+                ? 'Votre compte soignant est en attente de vérification par '
+                      "l'équipe VitalLink. En attendant, l'alerte est publiée "
+                      'comme alerte citoyenne.'
+                : 'Vous êtes soignant ? La vérification des comptes '
+                      "professionnels est faite par l'équipe VitalLink. Une "
+                      'fois votre compte vérifié, vos alertes porteront le '
+                      'badge « vérifié ».',
+            style: TextStyle(color: palette.textPrimary, fontSize: 12),
+          ),
+        ],
       ),
     );
   }

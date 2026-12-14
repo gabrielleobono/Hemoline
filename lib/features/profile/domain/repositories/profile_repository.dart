@@ -15,10 +15,15 @@ abstract class ProfileRepository {
   /// `true` et répercute l'état sur `users/{uid}.isDonor`.
   Future<void> setDonorAvailability(String uid, bool available);
 
+  /// Enregistre la date du dernier don (règle des 90 jours entre deux dons).
+  Future<void> setLastDonation(String uid, DateTime date);
+
   /// Complète le profil d'un nouveau numéro après connexion OTP.
   Future<void> createProfile({
     required String uid,
     required String displayName,
+    required String email,
+    required String phone,
     required String country,
     required String city,
     required String region,

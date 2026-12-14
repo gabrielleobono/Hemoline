@@ -55,3 +55,4 @@ android/build/
 config/secrets.json
 
 
+.gstack/

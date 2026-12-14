@@ -1,10 +1,32 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
     // END: FlutterFire Configuration
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Signature de release : android/key.properties (jamais versionné, cf.
+// .gitignore) pointe vers la clé d'upload Play Store. Voir README,
+// section « Signature de release ».
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) load(FileInputStream(keystorePropertiesFile))
+}
+val hasReleaseKey = keystorePropertiesFile.exists()
+val buildsStoreArtifact = gradle.startParameter.taskNames.any {
+    it.contains("bundle", ignoreCase = true)
+}
+if (buildsStoreArtifact && !hasReleaseKey) {
+    throw GradleException(
+        "android/key.properties introuvable : impossible de signer l'AAB de release. " +
+            "Voir README, section « Signature de release »."
+    )
 }
 
 android {
@@ -20,7 +42,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Identifiant définitif : enregistré dans Firebase (google-services.json)
+        // et figé par Google Play dès la première publication.
         applicationId = "com.vitallink.vitallink"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -34,11 +57,27 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Sans key.properties (poste de dev), `flutter run --release` reste
+            // possible avec la clé de debug ; un AAB Play Store, lui, est refusé
+            // plus haut tant que la clé de release n'est pas configurée.
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

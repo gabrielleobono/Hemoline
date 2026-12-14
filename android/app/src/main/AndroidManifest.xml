@@ -9,8 +9,11 @@
     <!-- Scan d'ordonnance : la galerie passe par le sélecteur système -->
     <uses-permission android:name="android.permission.CAMERA"/>
 
+    <!-- Notifications push des alertes sang (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <application
-        android:label="vitallink"
+        android:label="VitalLink"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -34,6 +37,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Canal des push FCM : le même que LocalNotificationsService
+             (priorité haute). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="blood_alerts" />
     </application>
 
     <queries>

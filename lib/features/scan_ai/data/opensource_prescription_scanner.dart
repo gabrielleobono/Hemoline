@@ -4,40 +4,35 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/api/vitallink_api.dart';
 import '../domain/prescription_scan.dart';
 import '../domain/prescription_scanner.dart';
 import 'scan_exception.dart';
 
-/// Scanner basé sur un modèle de vision open source auto-hébergé.
+/// Scanner d'ordonnances via le proxy du back-office VitalLink.
 ///
-/// L'endpoint doit exposer le format OpenAI Chat Completions, par exemple
-/// Ollama (/v1/chat/completions) ou vLLM. Aucune clé payante n'est requise.
+/// L'app n'embarque aucune clé : elle envoie la photo au proxy
+/// (`POST /api/v1/scan`) avec le jeton Firebase de l'utilisateur et un jeton
+/// App Check. Seul le serveur connaît l'adresse et la clé du modèle de vision
+/// open source (Ollama, vLLM…), ainsi que le prompt. La réponse garde le
+/// format Chat Completions (`choices[0].message.content`).
 class OpenSourcePrescriptionScanner implements PrescriptionScanner {
   final http.Client _client;
   final String _endpoint;
-  final String _apiKey;
-  final String _model;
+  final TokenProvider _idToken;
+  final TokenProvider _appCheckToken;
 
-  static const Duration _requestTimeout = Duration(seconds: 60);
+  static const Duration _requestTimeout = Duration(seconds: 75);
 
   OpenSourcePrescriptionScanner({
     http.Client? client,
     String? endpoint,
-    String? apiKey,
-    String? model,
+    TokenProvider? idToken,
+    TokenProvider? appCheckToken,
   }) : _client = client ?? http.Client(),
-       _endpoint =
-           endpoint ??
-           const String.fromEnvironment('SCAN_API_URL', defaultValue: ''),
-       _apiKey =
-           apiKey ??
-           const String.fromEnvironment('SCAN_API_KEY', defaultValue: ''),
-       _model =
-           model ??
-           const String.fromEnvironment(
-             'SCAN_MODEL',
-             defaultValue: 'qwen2.5vl:7b',
-           );
+       _endpoint = endpoint ?? VitalLinkApi.endpoint('scan'),
+       _idToken = idToken ?? VitalLinkApi.idToken,
+       _appCheckToken = appCheckToken ?? VitalLinkApi.appCheckToken;
 
   @override
   Future<PrescriptionScan> scan(File imageFile) async {
@@ -60,47 +55,18 @@ class OpenSourcePrescriptionScanner implements PrescriptionScanner {
       );
     }
 
-    final body = jsonEncode({
-      'model': _model,
-      'messages': [
-        {
-          'role': 'system',
-          'content':
-              'Tu es un assistant d’extraction de médicaments pour l’Afrique francophone. '
-              'Lis uniquement les informations visibles sur l’image. Ne devine jamais. '
-              'Réponds uniquement avec un objet JSON valide, sans Markdown : '
-              '{"medicines":[{"name":"...","dosage":"...",'
-              '"packaging":"..."}],"confidence":0.0}',
-        },
-        {
-          'role': 'user',
-          'content': [
-            {
-              'type': 'text',
-              'text':
-                  'Identifie tous les médicaments lisibles. Retourne leur nom, dosage '
-                  'et conditionnement, ainsi que ta confiance entre 0 et 1. '
-                  'Utilise null pour une information illisible.',
-            },
-            {
-              'type': 'image_url',
-              'image_url': {
-                'url':
-                    'data:${_mimeType(imageFile.path)};base64,${base64Encode(bytes)}',
-              },
-            },
-          ],
-        },
-      ],
-      'temperature': 0.0,
-      'max_tokens': 400,
-      'response_format': {'type': 'json_object'},
-    });
+    final headers = await VitalLinkApi.authHeaders(
+      idTokenProvider: _idToken,
+      appCheckProvider: _appCheckToken,
+    );
+    if (headers == null) {
+      throw const ScanException('Connectez-vous pour analyser une ordonnance.');
+    }
 
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      if (_apiKey.trim().isNotEmpty) 'Authorization': 'Bearer $_apiKey',
-    };
+    final body = jsonEncode({
+      'image': base64Encode(bytes),
+      'mimeType': _mimeType(imageFile.path),
+    });
 
     try {
       final response = await _client
@@ -140,9 +106,17 @@ class OpenSourcePrescriptionScanner implements PrescriptionScanner {
   ScanException _exceptionForStatus(int statusCode) {
     switch (statusCode) {
       case 401:
+        return const ScanException(
+          'Votre session a expiré. Reconnectez-vous puis réessayez.',
+        );
       case 403:
         return const ScanException(
-          'Le service de scan refuse la requête. Vérifiez sa configuration.',
+          'Cette version de l’application n’est pas autorisée à utiliser le scan. '
+          'Mettez-la à jour depuis le Play Store.',
+        );
+      case 413:
+        return const ScanException(
+          'La photo est trop lourde. Reprenez-la en cadrant seulement l’ordonnance.',
         );
       case 408:
       case 504:
@@ -152,6 +126,10 @@ class OpenSourcePrescriptionScanner implements PrescriptionScanner {
       case 429:
         return const ScanException(
           'Le service de scan est momentanément chargé. Attendez un peu puis réessayez.',
+        );
+      case 422:
+        return const ScanException(
+          'Format de photo non pris en charge. Utilisez une photo JPEG ou PNG.',
         );
       case 500:
       case 502:

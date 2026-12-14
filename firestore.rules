@@ -93,6 +93,28 @@ service cloud.firestore {
       }
     }
 
+    // --- alertReports/{alertId_uid} : signalement d'une alerte par un
+    // utilisateur connecté (compte Google, pas invité). Création seule : un
+    // même utilisateur ne peut signaler une alerte qu'une fois (l'identifiant
+    // du document l'impose), et personne ne peut relire ni modifier les
+    // signalements côté app — la modération se fait dans le back-office
+    // (Admin SDK, qui contourne ces règles). ---
+    match /alertReports/{reportId} {
+      allow read, update, delete: if false;
+      allow create: if isSignedIn() &&
+          request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+          request.resource.data.keys().hasOnly(['alertId', 'reporterUid', 'reason', 'note', 'createdAt']) &&
+          request.resource.data.keys().hasAll(['alertId', 'reporterUid', 'reason', 'createdAt']) &&
+          request.resource.data.reporterUid == request.auth.uid &&
+          request.resource.data.alertId is string &&
+          reportId == request.resource.data.alertId + '_' + request.auth.uid &&
+          request.resource.data.reason in ['fake', 'wrong_info', 'abuse', 'other'] &&
+          request.resource.data.createdAt == request.time &&
+          (!('note' in request.resource.data) ||
+              (request.resource.data.note is string && request.resource.data.note.size() <= 300)) &&
+          exists(/databases/$(database)/documents/bloodAlerts/$(request.resource.data.alertId));
+    }
+
     // --- bloodAlerts/{id} : lecture publique (les urgences à proximité sont
     // visibles même en mode invité, cf. Figma "Accueil"). Deux façons de
     // créer une alerte :
@@ -115,7 +137,11 @@ service cloud.firestore {
             (isVerifiedMedicalStaff() &&
                 request.resource.data.source == 'medical_staff' &&
                 request.resource.data.alertBadgeVariant == 'verified') ||
-            (hasRole(request.auth.uid, 'citizen') &&
+            // Alerte citoyenne : ouverte à tout compte ayant un profil
+            // (y compris un soignant en attente de vérification ou un
+            // pharmacien). Elle ne porte aucun badge vérifié.
+            (isSignedIn() &&
+                exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
                 request.resource.data.source == 'citizen' &&
                 request.resource.data.alertBadgeVariant == 'citizen' &&
                 !('verifiedBy' in request.resource.data))

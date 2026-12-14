@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/services/push_notifications_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -37,45 +38,49 @@ final currentUserIdProvider = FutureProvider<String>((ref) async {
   return user.uid;
 });
 
-/// Connexion par téléphone (OTP) et déconnexion — seul point d'entrée vers
+/// Connexion Google, déconnexion et suppression — seul point d'entrée vers
 /// l'authentification pour les écrans : ils n'appellent jamais
 /// `FirebaseAuth.instance` eux-mêmes, uniquement ce contrôleur.
-class PhoneAuthController {
-  PhoneAuthController(this._ref);
+///
+/// La connexion par SMS a été retirée : chaque code envoyé est facturé par
+/// Firebase, alors que la connexion Google est gratuite.
+class AuthController {
+  AuthController(this._ref);
 
   final Ref _ref;
 
-  Future<void> sendCode({
-    required String phoneNumber,
-    required void Function(String verificationId) onCodeSent,
-    required void Function(String message) onError,
-    required void Function() onAutoVerified,
-  }) {
-    return _ref
-        .read(authRepositoryProvider)
-        .sendOtp(
-          phoneNumber: phoneNumber,
-          onCodeSent: onCodeSent,
-          onError: onError,
-          onAutoVerified: (_) => onAutoVerified(),
-        );
+  /// Renvoie `null` si l'utilisateur a fermé le sélecteur de compte.
+  Future<UserEntity?> signInWithGoogle() {
+    return _ref.read(authRepositoryProvider).signInWithGoogle();
   }
 
-  Future<void> confirmCode({
-    required String verificationId,
-    required String smsCode,
-  }) {
-    return _ref
-        .read(authRepositoryProvider)
-        .confirmOtp(verificationId: verificationId, smsCode: smsCode);
+  /// Retire d'abord le jeton push de cet appareil : il ne doit plus recevoir
+  /// les alertes destinées à ce compte.
+  Future<void> signOut() async {
+    await PushNotificationsService.unregisterDevice();
+    await _ref.read(authRepositoryProvider).signOut();
   }
 
-  Future<void> signOut() => _ref.read(authRepositoryProvider).signOut();
-
-  Future<void> deleteAccount() =>
-      _ref.read(authRepositoryProvider).deleteAccount();
+  /// Renvoie `false` si l'utilisateur a annulé la reconnexion demandée par
+  /// Firebase : le compte existe toujours.
+  Future<bool> deleteAccount() async {
+    final repository = _ref.read(authRepositoryProvider);
+    final uid = repository.currentUser?.uid;
+    await PushNotificationsService.unregisterDevice();
+    var deleted = false;
+    try {
+      deleted = await repository.deleteAccount();
+      return deleted;
+    } finally {
+      // Compte toujours là (annulation ou erreur) : il doit continuer à
+      // recevoir les alertes.
+      if (!deleted && uid != null) {
+        await PushNotificationsService.registerDevice(uid);
+      }
+    }
+  }
 }
 
-final phoneAuthControllerProvider = Provider<PhoneAuthController>((ref) {
-  return PhoneAuthController(ref);
+final authControllerProvider = Provider<AuthController>((ref) {
+  return AuthController(ref);
 });

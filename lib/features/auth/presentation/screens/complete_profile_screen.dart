@@ -8,6 +8,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/blood_compatibility.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
 import '../../data/datasources/africa_locations.dart';
+import '../providers/auth_providers.dart';
 
 /// "Compléter mon profil" (Figma "Créer mon profil") : nom complet,
 /// pays/ville, groupe sanguin (optionnel) et bascule "Prêt à donner".
@@ -33,6 +34,16 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   bool _readyToDonate = true;
   bool _isSubmitting = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    // Nom du compte Google, modifiable : évite une saisie au premier lancement.
+    final googleName = ref.read(authRepositoryProvider).currentUser?.displayName;
+    if (googleName != null && googleName.trim().isNotEmpty) {
+      _nameController.text = googleName.trim();
+    }
+  }
 
   @override
   void dispose() {

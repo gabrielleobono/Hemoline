@@ -1,8 +1,9 @@
-/// Profil citoyen (entité métier).
+/// Profil utilisateur (entité métier).
 ///
-/// VitalLink n'a qu'un seul type de compte — aucune notion de rôle ici,
-/// contrairement au document Firestore brut (`UserProfileModel`) qui garde
-/// `role: "citizen"` car les règles de sécurité en dépendent encore.
+/// Tous les comptes sont créés en `citizen`. Seul un administrateur (back-office,
+/// Admin SDK) peut passer un compte en `medical_staff` ou `pharmacist` et le
+/// marquer `verified` : l'app ne fait que lire ces deux champs, elle ne les
+/// écrit jamais (les règles Firestore l'interdisent).
 class UserProfile {
   const UserProfile({
     required this.uid,
@@ -14,6 +15,7 @@ class UserProfile {
     required this.region,
     required this.verified,
     required this.isDonor,
+    this.role = 'citizen',
   });
 
   final String uid;
@@ -25,4 +27,15 @@ class UserProfile {
   final String region;
   final bool verified;
   final bool isDonor;
+
+  /// `citizen`, `medical_staff` ou `pharmacist`.
+  final String role;
+
+  /// Soignant dont le compte a été vérifié par un administrateur : ses alertes
+  /// portent le badge « Alerte médicale vérifiée » (cf. firestore.rules,
+  /// `isVerifiedMedicalStaff`).
+  bool get isVerifiedMedicalStaff => role == 'medical_staff' && verified;
+
+  /// Compte déclaré soignant mais pas encore vérifié par l'équipe.
+  bool get isPendingMedicalStaff => role == 'medical_staff' && !verified;
 }

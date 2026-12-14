@@ -1,17 +1,21 @@
+import 'dart:math' as math;
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../providers/auth_providers.dart';
+import '../../../../core/api/vitallink_api.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/services/launcher_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../data/datasources/africa_locations.dart';
 
-enum _SignInStep { phone, otp }
-
-/// Écran de connexion par téléphone + code SMS (Firebase Phone Auth), avec
-/// possibilité de poursuivre en mode invité.
+/// Écran de connexion : compte Google (gratuit, contrairement aux codes SMS
+/// facturés par Firebase), ou mode invité sans compte.
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
 
@@ -20,88 +24,80 @@ class SignInScreen extends ConsumerStatefulWidget {
 }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
-  final _phoneController = TextEditingController();
-  final _codeController = TextEditingController();
-
-  _SignInStep _step = _SignInStep.phone;
-  String _country = 'Cameroun';
-  String? _verificationId;
   bool _isSubmitting = false;
   String? _errorMessage;
 
+  late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
+    ..onTap = () => _openSitePage('conditions');
+  late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
+    ..onTap = () => _openSitePage('confidentialite');
+
   @override
   void dispose() {
-    _phoneController.dispose();
-    _codeController.dispose();
+    _termsTap.dispose();
+    _privacyTap.dispose();
     super.dispose();
   }
 
-  String get _dialCode => AfricaLocations.dialCodeByCountry[_country]!;
-
-  Future<void> _sendCode() async {
-    final rawNumber = _phoneController.text.trim();
-    if (rawNumber.isEmpty) {
-      setState(() => _errorMessage = 'Entrez votre numéro de téléphone.');
-      return;
+  Future<void> _openSitePage(String path) async {
+    final url = VitalLinkApi.sitePage(path);
+    if (url.isEmpty || !await LauncherService.openWebPage(url)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible d’ouvrir la page.')),
+      );
     }
+  }
+
+  Future<void> _signInWithGoogle() async {
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
     });
     try {
-      await ref
-          .read(phoneAuthControllerProvider)
-          .sendCode(
-            phoneNumber: '$_dialCode$rawNumber',
-            onAutoVerified: () {
-              if (mounted) context.go(AppRoutes.home);
-            },
-            onError: (message) {
-              if (!mounted) return;
-              setState(() {
-                _isSubmitting = false;
-                _errorMessage = message;
-              });
-            },
-            onCodeSent: (verificationId) {
-              if (!mounted) return;
-              setState(() {
-                _isSubmitting = false;
-                _verificationId = verificationId;
-                _step = _SignInStep.otp;
-              });
-            },
-          );
-    } catch (e) {
+      final user = await ref.read(authControllerProvider).signInWithGoogle();
+      if (!mounted) return;
+      if (user == null) {
+        // Sélecteur de compte fermé : pas une erreur.
+        setState(() => _isSubmitting = false);
+        return;
+      }
+      // Le routeur envoie vers « Compléter mon profil » si c'est un nouveau
+      // compte, sinon vers l'accueil.
+      context.go(AppRoutes.home);
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
-        _errorMessage = "L'envoi du code a échoué. Réessayez.";
+        _errorMessage = _messageFor(error);
       });
     }
   }
 
-  Future<void> _confirmCode() async {
-    final verificationId = _verificationId;
-    final smsCode = _codeController.text.trim();
-    if (verificationId == null || smsCode.isEmpty) return;
-    setState(() {
-      _isSubmitting = true;
-      _errorMessage = null;
-    });
-    try {
-      await ref
-          .read(phoneAuthControllerProvider)
-          .confirmCode(verificationId: verificationId, smsCode: smsCode);
-      if (!mounted) return;
-      context.go(AppRoutes.home);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isSubmitting = false;
-        _errorMessage = 'Code invalide. Réessayez.';
-      });
+  String _messageFor(Object error) {
+    if (error is FirebaseAuthException) {
+      switch (error.code) {
+        case 'network-request-failed':
+          return 'Pas de connexion internet. Réessayez quand le réseau revient.';
+        case 'user-disabled':
+          return 'Ce compte a été désactivé. Contactez le support VitalLink.';
+        case 'account-exists-with-different-credential':
+          return 'Cette adresse est déjà liée à un autre mode de connexion.';
+      }
     }
+    if (error is GoogleSignInException) {
+      switch (error.code) {
+        case GoogleSignInExceptionCode.clientConfigurationError:
+        case GoogleSignInExceptionCode.providerConfigurationError:
+          return 'La connexion Google n’est pas encore configurée sur cette '
+              'version de l’app.';
+        case GoogleSignInExceptionCode.interrupted:
+          return 'La connexion a été interrompue. Réessayez.';
+        default:
+          break;
+      }
+    }
+    return 'La connexion Google a échoué. Réessayez.';
   }
 
   void _continueAsGuest() {
@@ -156,7 +152,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ),
                       ),
                       Text(
-                        'Sign In',
+                        'Connexion',
                         style: TextStyle(
                           fontSize: 12,
                           color: palette.textSecondary,
@@ -228,260 +224,44 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-            if (_step == _SignInStep.phone) ...[
-              Row(
-                children: [
-                  Text(
-                    'Numéro de téléphone',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: palette.textPrimary,
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.tealLight,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      'Vérification SMS',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.tealPrimary,
-                      ),
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 28),
+            Text(
+              'Créez votre compte donneur',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: palette.textPrimary,
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  InkWell(
-                    onTap: () async {
-                      final countries = AfricaLocations.dialCodeByCountry.keys
-                          .toList();
-                      final selected = await showModalBottomSheet<String>(
-                        context: context,
-                        builder: (context) => SafeArea(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight:
-                                  MediaQuery.of(context).size.height * 0.6,
-                            ),
-                            child: ListView(
-                              shrinkWrap: true,
-                              children: [
-                                for (final c in countries)
-                                  ListTile(
-                                    leading: Text(
-                                      AfricaLocations.flagByCountry[c]!,
-                                    ),
-                                    title: Text(c),
-                                    trailing: Text(
-                                      AfricaLocations.dialCodeByCountry[c]!,
-                                    ),
-                                    onTap: () => Navigator.of(context).pop(c),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                      if (selected != null) {
-                        setState(() => _country = selected);
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: palette.border),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _dialCode,
-                            style: TextStyle(color: palette.textPrimary),
-                          ),
-                          Icon(
-                            Icons.arrow_drop_down,
-                            color: palette.textSecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
-                      style: TextStyle(color: palette.textPrimary),
-                      decoration: InputDecoration(
-                        hintText: '6XX XX XX XX',
-                        filled: true,
-                        fillColor: palette.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: palette.border),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Un compte permet de recevoir les alertes de votre groupe '
+              'sanguin et de répondre quand un hôpital proche a besoin de vous.',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: palette.textSecondary,
               ),
-              const SizedBox(height: 8),
+            ),
+            const SizedBox(height: 20),
+            _GoogleButton(
+              loading: _isSubmitting,
+              onPressed: _isSubmitting ? null : _signInWithGoogle,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Aucun mot de passe à retenir. VitalLink reçoit seulement votre '
+              'nom et votre adresse e-mail, jamais vos contacts ni vos messages.',
+              style: TextStyle(fontSize: 12, color: palette.textSecondary),
+            ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 12),
               Text(
-                'Nous vous enverrons un code de confirmation sécurisé par SMS.',
-                style: TextStyle(fontSize: 12, color: palette.textSecondary),
-              ),
-              const SizedBox(height: 10),
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _errorMessage!,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isSubmitting ? null : _sendCode,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'Recevoir le code de vérification',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                ),
-              ),
-            ] else ...[
-              Text(
-                'Code de vérification',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: palette.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Entrez le code reçu par SMS au $_dialCode${_phoneController.text.trim()}.',
-                style: TextStyle(fontSize: 12, color: palette.textSecondary),
-              ),
-              const SizedBox(height: 10),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _codeController,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: palette.textPrimary,
-                  fontSize: 20,
-                  letterSpacing: 8,
-                  fontWeight: FontWeight.w700,
-                ),
-                decoration: InputDecoration(
-                  hintText: '••••••',
-                  filled: true,
-                  fillColor: palette.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: palette.border),
-                  ),
-                ),
-              ),
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _errorMessage!,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isSubmitting ? null : _confirmCode,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'Confirmer le code',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: _isSubmitting
-                    ? null
-                    : () => setState(() {
-                        _step = _SignInStep.phone;
-                        _errorMessage = null;
-                      }),
-                child: const Text('Changer de numéro'),
+                _errorMessage!,
+                style: const TextStyle(color: AppColors.primary, fontSize: 13),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Row(
               children: [
                 Expanded(child: Divider(color: palette.border)),
@@ -499,7 +279,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _continueAsGuest,
+                onPressed: _isSubmitting ? null : _continueAsGuest,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.softBlue,
                   foregroundColor: AppColors.info,
@@ -530,6 +310,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   const TextSpan(text: 'En continuant, vous acceptez nos '),
                   TextSpan(
                     text: "Conditions d'utilisation",
+                    recognizer: _termsTap,
                     style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -538,6 +319,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   const TextSpan(text: ' et notre '),
                   TextSpan(
                     text: 'Politique de confidentialité',
+                    recognizer: _privacyTap,
                     style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -552,4 +334,109 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ),
     );
   }
+}
+
+/// Bouton « Continuer avec Google » conforme à la charte Google : fond
+/// blanc (ou sombre en thème sombre), bordure fine, logo « G » en couleurs.
+class _GoogleButton extends StatelessWidget {
+  const _GoogleButton({required this.onPressed, required this.loading});
+
+  final VoidCallback? onPressed;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final background = dark ? const Color(0xFF131314) : Colors.white;
+    final foreground = dark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
+    final border = dark ? const Color(0xFF8E918F) : const Color(0xFF747775);
+
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          disabledBackgroundColor: background,
+          side: BorderSide(color: border),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        child: loading
+            ? SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: foreground,
+                ),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox.square(
+                    dimension: 20,
+                    child: CustomPaint(painter: _GoogleLogoPainter()),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Continuer avec Google',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: foreground,
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// Logo « G » de Google dessiné en vectoriel (évite d'embarquer une image).
+class _GoogleLogoPainter extends CustomPainter {
+  const _GoogleLogoPainter();
+
+  static const _blue = Color(0xFF4285F4);
+  static const _green = Color(0xFF34A853);
+  static const _yellow = Color(0xFFFBBC05);
+  static const _red = Color(0xFFEA4335);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final stroke = s * 0.2;
+    final center = Offset(size.width / 2, size.height / 2);
+    final rect = Rect.fromCircle(center: center, radius: (s - stroke) / 2);
+    Paint arc(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+
+    double deg(double d) => d * math.pi / 180;
+    // Angles en degrés, 0° = 3 h, sens horaire.
+    canvas.drawArc(rect, deg(-40), deg(-95), false, arc(_red));
+    canvas.drawArc(rect, deg(-135), deg(-90), false, arc(_yellow));
+    canvas.drawArc(rect, deg(135), deg(-90), false, arc(_green));
+    canvas.drawArc(rect, deg(45), deg(-45), false, arc(_blue));
+
+    // Barre horizontale du G.
+    final bar = Paint()..color = _blue;
+    canvas.drawRect(
+      Rect.fromLTRB(
+        center.dx,
+        center.dy - stroke / 2,
+        center.dx + s / 2,
+        center.dy + stroke / 2,
+      ),
+      bar,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

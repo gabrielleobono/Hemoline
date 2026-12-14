@@ -10,6 +10,7 @@ import '../../../home/data/models/blood_alert.dart';
 import '../../../home/presentation/providers/blood_alert_provider.dart';
 import '../providers/hospital_provider.dart';
 import '../widgets/confirm_donation_sheet.dart';
+import '../widgets/report_alert_sheet.dart';
 
 /// Écran "Détails de l'urgence" ouvert depuis une carte d'alerte.
 class EmergencyDetailScreen extends ConsumerWidget {
@@ -442,6 +443,18 @@ class _EmergencyDetailBody extends ConsumerWidget {
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: palette.textSecondary),
         ),
+        if (!isOwner)
+          Center(
+            child: TextButton.icon(
+              onPressed: () =>
+                  showReportAlertSheet(context: context, alertId: alert.id),
+              icon: const Icon(Icons.flag_outlined, size: 16),
+              label: const Text('Signaler cette alerte'),
+              style: TextButton.styleFrom(
+                foregroundColor: palette.textSecondary,
+              ),
+            ),
+          ),
       ],
     );
   }
