@@ -18,7 +18,8 @@ abstract class ProfileRepository {
   /// Enregistre la date du dernier don (règle des 90 jours entre deux dons).
   Future<void> setLastDonation(String uid, DateTime date);
 
-  /// Complète le profil d'un nouveau numéro après connexion OTP.
+  /// Complète le profil après connexion Google ; le téléphone est une donnée
+  /// de contact saisie dans le profil et non un facteur d'authentification.
   Future<void> createProfile({
     required String uid,
     required String displayName,

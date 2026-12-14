@@ -10,6 +10,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/theme_mode_provider.dart';
 import '../../../../core/widgets/vital_link_logo.dart';
+import '../../../auth/data/staff_application_repository.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../data/models/donor_profile.dart';
 import '../../domain/entities/user_profile.dart';
@@ -30,6 +31,7 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final userAsync = ref.watch(userProfileProvider);
+    final staffApplicationAsync = ref.watch(staffApplicationProvider);
     final donorAsync = ref.watch(donorProfileProvider);
     final alertsCountAsync = ref.watch(myAlertsCountProvider);
 
@@ -47,6 +49,7 @@ class ProfileScreen extends ConsumerWidget {
                 )
               : _ProfileBody(
                   user: user,
+                  staffApplication: staffApplicationAsync.value,
                   donor: donorAsync.value,
                   alertsCount: alertsCountAsync.value ?? 0,
                   onComingSoon: (feature) => _showComingSoon(context, feature),
@@ -71,12 +74,14 @@ class ProfileScreen extends ConsumerWidget {
 class _ProfileBody extends ConsumerWidget {
   const _ProfileBody({
     required this.user,
+    required this.staffApplication,
     required this.donor,
     required this.alertsCount,
     required this.onComingSoon,
   });
 
   final UserProfile? user;
+  final StaffApplication? staffApplication;
   final DonorProfile? donor;
   final int alertsCount;
   final void Function(String feature) onComingSoon;
@@ -247,6 +252,52 @@ class _ProfileBody extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 16),
+        if (staffApplication != null) ...[
+          _Card(
+            child: Row(
+              children: [
+                Icon(
+                  staffApplication!.status == 'approved'
+                      ? Icons.verified_outlined
+                      : staffApplication!.status == 'rejected'
+                      ? Icons.error_outline
+                      : Icons.hourglass_top_outlined,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    staffApplication!.status == 'approved'
+                        ? 'Compte soignant vérifié'
+                        : staffApplication!.status == 'rejected'
+                        ? 'Dossier soignant à corriger'
+                        : 'Dossier soignant en cours de vérification',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (staffApplication == null && user?.role == 'citizen') ...[
+          _Card(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.medical_services_outlined),
+              title: const Text('Vous êtes personnel soignant ?'),
+              subtitle: const Text(
+                'Soumettez votre matricule et un justificatif.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(AppRoutes.staffApplication),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         _Card(
           child: Row(
             children: [

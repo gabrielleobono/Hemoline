@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/firestore_providers.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../auth/data/staff_application_repository.dart';
 import '../../data/models/donor_profile.dart';
 import '../../data/repositories/profile_repository_impl.dart';
 import '../../domain/entities/user_profile.dart';
@@ -14,6 +15,13 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
 final userProfileProvider = StreamProvider<UserProfile?>((ref) async* {
   final uid = await ref.watch(currentUserIdProvider.future);
   yield* ref.watch(profileRepositoryProvider).watchUser(uid);
+});
+
+final staffApplicationProvider = StreamProvider<StaffApplication?>((
+  ref,
+) async* {
+  final uid = await ref.watch(currentUserIdProvider.future);
+  yield* StaffApplicationRepository().watch(uid);
 });
 
 final donorProfileProvider = StreamProvider<DonorProfile?>((ref) async* {
@@ -59,6 +67,7 @@ class ProfileCreationController {
 
   Future<void> createProfile({
     required String displayName,
+    required String phone,
     required String country,
     required String city,
     required String region,
@@ -73,7 +82,7 @@ class ProfileCreationController {
           uid: uid,
           displayName: displayName,
           email: authUser?.email ?? '',
-          phone: authUser?.phoneNumber ?? '',
+          phone: phone,
           country: country,
           city: city,
           region: region,
