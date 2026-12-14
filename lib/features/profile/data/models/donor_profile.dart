@@ -18,7 +18,8 @@ class DonorProfile {
     final last = lastDonationAt;
     if (last == null) return 0;
     final elapsed = DateTime.now().difference(last).inDays;
-    final remaining = DonorEligibilityConstants.minDaysSinceLastDonation - elapsed;
+    final remaining =
+        DonorEligibilityConstants.minDaysSinceLastDonation - elapsed;
     return remaining > 0 ? remaining : 0;
   }
 

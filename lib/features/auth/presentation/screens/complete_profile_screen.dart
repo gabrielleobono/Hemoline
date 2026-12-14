@@ -39,7 +39,10 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   void initState() {
     super.initState();
     // Nom du compte Google, modifiable : évite une saisie au premier lancement.
-    final googleName = ref.read(authRepositoryProvider).currentUser?.displayName;
+    final googleName = ref
+        .read(authRepositoryProvider)
+        .currentUser
+        ?.displayName;
     if (googleName != null && googleName.trim().isNotEmpty) {
       _nameController.text = googleName.trim();
     }
