@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../../../core/api/vitallink_api.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/services/launcher_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/theme_mode_provider.dart';
@@ -79,6 +81,77 @@ class _ProfileBody extends ConsumerWidget {
   final int alertsCount;
   final void Function(String feature) onComingSoon;
 
+  /// E-mail du compte Google, ou numéro pour les anciens comptes SMS.
+  static String? _contactOf(UserProfile? user) {
+    if (user == null) return null;
+    if (user.email.isNotEmpty) return user.email;
+    if (user.phone.isNotEmpty) return user.phone;
+    return null;
+  }
+
+  Future<void> _openLegal(BuildContext context) async {
+    final path = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text(
+                'À propos de VitalLink',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                'Alertes de besoin en sang, donneurs compatibles et '
+                'pharmacies de garde.',
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: const Text("Conditions d'utilisation"),
+              onTap: () => Navigator.of(sheetContext).pop('conditions'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Politique de confidentialité'),
+              onTap: () => Navigator.of(sheetContext).pop('confidentialite'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (path == null || !context.mounted) return;
+    final url = VitalLinkApi.sitePage(path);
+    if (url.isEmpty || !await LauncherService.openWebPage(url)) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible d’ouvrir la page.')),
+      );
+    }
+  }
+
+  Future<void> _recordDonation(BuildContext context, WidgetRef ref) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: now.subtract(const Duration(days: 365)),
+      lastDate: now,
+      helpText: 'Date de votre dernier don',
+    );
+    if (picked == null) return;
+    try {
+      await ref
+          .read(donorAvailabilityControllerProvider)
+          .setLastDonation(picked);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Impossible d'enregistrer la date.")),
+      );
+    }
+  }
+
   Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -87,7 +160,8 @@ class _ProfileBody extends ConsumerWidget {
         content: const Text(
           'Cette action est irréversible. Votre compte de connexion sera '
           'supprimé définitivement. La suppression des données applicatives '
-          'associées est traitée séparément avec le serveur.',
+          'associées est traitée séparément avec le serveur.\n\n'
+          'Google peut vous demander de confirmer votre compte.',
         ),
         actions: [
           TextButton(
@@ -104,14 +178,20 @@ class _ProfileBody extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      await ref.read(phoneAuthControllerProvider).deleteAccount();
+      final deleted = await ref.read(authControllerProvider).deleteAccount();
+      if (!deleted) return; // reconnexion Google annulée : rien n'est supprimé
       resetSession();
       if (context.mounted) context.go(AppRoutes.login);
     } on FirebaseAuthException catch (error) {
       if (!context.mounted) return;
-      final message = error.code == 'requires-recent-login'
-          ? 'Pour votre sécurité, reconnectez-vous avant de supprimer votre compte.'
-          : 'La suppression du compte a échoué. Réessayez.';
+      final message = switch (error.code) {
+        'user-mismatch' =>
+          'Choisissez le compte Google avec lequel vous êtes connecté.',
+        'requires-recent-login' =>
+          'Pour votre sécurité, déconnectez-vous puis reconnectez-vous avant '
+              'de supprimer votre compte.',
+        _ => 'La suppression du compte a échoué. Réessayez.',
+      };
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
@@ -195,9 +275,9 @@ class _ProfileBody extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        if (user?.phone.isNotEmpty ?? false)
+                        if (_contactOf(user) case final contact?)
                           Text(
-                            user!.phone,
+                            contact,
                             style: TextStyle(
                               fontSize: 12,
                               color: palette.textSecondary,
@@ -383,6 +463,13 @@ class _ProfileBody extends ConsumerWidget {
                 onTap: () => context.push(AppRoutes.myAlerts),
               ),
               Divider(height: 1, color: palette.border),
+              if (donor != null)
+                _ProfileListTile(
+                  icon: Icons.water_drop_outlined,
+                  label: "J'ai donné du sang",
+                  onTap: () => _recordDonation(context, ref),
+                ),
+              if (donor != null) Divider(height: 1, color: palette.border),
               _ProfileListTile(
                 icon: Icons.location_on_outlined,
                 label: 'Modifier ma localisation',
@@ -402,7 +489,7 @@ class _ProfileBody extends ConsumerWidget {
               _ProfileListTile(
                 icon: Icons.info_outline,
                 label: 'À propos & Conditions',
-                onTap: () => onComingSoon('À propos & Conditions'),
+                onTap: () => _openLegal(context),
               ),
               Divider(height: 1, color: palette.border),
               _ProfileListTile(
@@ -419,7 +506,7 @@ class _ProfileBody extends ConsumerWidget {
                 labelColor: AppColors.primary,
                 iconColor: AppColors.primary,
                 onTap: () async {
-                  await ref.read(phoneAuthControllerProvider).signOut();
+                  await ref.read(authControllerProvider).signOut();
                   resetSession();
                   if (context.mounted) context.go(AppRoutes.login);
                 },

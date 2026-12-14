@@ -47,6 +47,13 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
+  Future<void> setLastDonation(String uid, DateTime date) async {
+    await _firestore.collection('donors').doc(uid).set({
+      'lastDonationAt': Timestamp.fromDate(date),
+    }, SetOptions(merge: true));
+  }
+
+  @override
   Future<void> setDonorAvailability(String uid, bool available) async {
     await _firestore.collection('donors').doc(uid).set({
       'available': available,
@@ -60,6 +67,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<void> createProfile({
     required String uid,
     required String displayName,
+    required String email,
+    required String phone,
     required String country,
     required String city,
     required String region,
@@ -69,8 +78,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
     await _firestore.collection('users').doc(uid).set({
       'role': 'citizen',
       'displayName': displayName,
-      'email': '',
-      'phone': '',
+      'email': email,
+      'phone': phone,
       'country': country,
       'city': city,
       'region': region,

@@ -9,9 +9,11 @@ import 'blood_alert_provider.dart';
 /// Déclenche une notification locale quand une nouvelle alerte sang ouverte
 /// est compatible avec le groupe du donneur courant et qu'il est disponible.
 ///
-/// N'est pas un vrai push FCM (cf. [LocalNotificationsService]) : ne tourne
-/// que tant que l'app reste en mémoire. Instancié une seule fois pour toute
-/// la session via [bloodAlertNotificationWatcherProvider] (non-autoDispose).
+/// Complète les push FCM envoyés par le back-office (cf.
+/// `PushNotificationsService`) : ne tourne que tant que l'app reste en
+/// mémoire. Même identifiant de notification par alerte, donc pas de doublon
+/// si le push arrive aussi. Instancié une seule fois pour toute la session
+/// via [bloodAlertNotificationWatcherProvider] (non-autoDispose).
 class BloodAlertNotificationWatcher {
   BloodAlertNotificationWatcher(this._ref) {
     _ref.listen<AsyncValue<List<BloodAlert>>>(
@@ -61,7 +63,8 @@ class BloodAlertNotificationWatcher {
         continue;
       }
 
-      LocalNotificationsService.showBloodAlert(
+      LocalNotificationsService.show(
+        alertId: alert.id,
         title: 'Alerte sang compatible : ${alert.recipientBloodGroup}',
         body: alert.hospitalName.isNotEmpty
             ? '${alert.hospitalName} a besoin de vous. Touchez pour répondre.'

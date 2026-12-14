@@ -80,6 +80,9 @@ final appRouter = GoRouter(
         _profileConfirmed = true;
         return null;
       }
+      // Session invité d'un lancement précédent : on repropose la connexion
+      // Google (le compte invité y sera rattaché) plutôt que l'inscription.
+      if (user.isAnonymous) return AppRoutes.login;
       return AppRoutes.completeProfile;
     } catch (_) {
       // Auth/Firestore indisponible : ne bloque pas la navigation.

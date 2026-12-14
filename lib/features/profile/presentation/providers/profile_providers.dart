@@ -39,6 +39,11 @@ class DonorAvailabilityController {
         .read(profileRepositoryProvider)
         .setDonorAvailability(uid, available);
   }
+
+  Future<void> setLastDonation(DateTime date) async {
+    final uid = await _ref.read(currentUserIdProvider.future);
+    await _ref.read(profileRepositoryProvider).setLastDonation(uid, date);
+  }
 }
 
 final donorAvailabilityControllerProvider =
@@ -46,7 +51,7 @@ final donorAvailabilityControllerProvider =
       (ref) => DonorAvailabilityController(ref),
     );
 
-/// Création du profil (écran "Compléter mon profil", nouveau numéro).
+/// Création du profil (écran "Compléter mon profil", nouveau compte).
 class ProfileCreationController {
   ProfileCreationController(this._ref);
 
@@ -61,11 +66,14 @@ class ProfileCreationController {
     String? bloodGroup,
   }) async {
     final uid = await _ref.read(currentUserIdProvider.future);
+    final authUser = _ref.read(authRepositoryProvider).currentUser;
     await _ref
         .read(profileRepositoryProvider)
         .createProfile(
           uid: uid,
           displayName: displayName,
+          email: authUser?.email ?? '',
+          phone: authUser?.phoneNumber ?? '',
           country: country,
           city: city,
           region: region,

@@ -24,4 +24,11 @@ abstract final class LauncherService {
     });
     return launchUrl(uri, mode: LaunchMode.externalApplication);
   }
+
+  /// Ouvre une page web dans le navigateur.
+  static Future<bool> openWebPage(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme) return Future.value(false);
+    return launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
 }

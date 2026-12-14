@@ -1,5 +1,5 @@
 name: vitallink
-description: "A new Flutter project."
+description: "VitalLink : alertes de besoin en sang, donneurs compatibles et pharmacies de garde."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -28,6 +28,9 @@ dependencies:
   latlong2: ^0.9.1
   flutter_local_notifications: ^19.4.2
   share_plus: ^13.3.1
+  firebase_app_check: ^0.4.9
+  google_sign_in: ^7.2.0
+  firebase_crashlytics: ^5.4.1
 
 dev_dependencies:
   flutter_test:

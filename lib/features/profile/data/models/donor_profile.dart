@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/constants/donor_eligibility_constants.dart';
+
 class DonorProfile {
   const DonorProfile({
     required this.bloodGroup,
@@ -11,12 +13,21 @@ class DonorProfile {
   final bool available;
   final DateTime? lastDonationAt;
 
+  /// Jours restants avant de pouvoir redonner (0 si déjà éligible).
+  int get daysUntilEligible {
+    final last = lastDonationAt;
+    if (last == null) return 0;
+    final elapsed = DateTime.now().difference(last).inDays;
+    final remaining =
+        DonorEligibilityConstants.minDaysSinceLastDonation - elapsed;
+    return remaining > 0 ? remaining : 0;
+  }
+
   String get eligibilityLabel {
     if (!available) return 'Indisponible';
-    if (lastDonationAt == null) return 'Éligible maintenant';
-    final diffDays = DateTime.now().difference(lastDonationAt!).inDays;
-    if (diffDays >= 90) return 'Éligible maintenant';
-    return 'Éligible dans ${90 - diffDays} jours';
+    final days = daysUntilEligible;
+    if (days == 0) return 'Éligible maintenant';
+    return 'Éligible dans $days jour${days > 1 ? 's' : ''}';
   }
 
   String get lastDonationLabel {

@@ -1,35 +1,29 @@
 import '../entities/user_entity.dart';
 
 /// Accès abstrait à l'authentification. [AuthRepositoryImpl] est la seule
-/// classe de l'app qui importe `firebase_auth` — tout le reste (écrans,
-/// providers) passe par cette interface.
+/// classe de l'app qui importe `firebase_auth` et `google_sign_in` — tout le
+/// reste (écrans, providers) passe par cette interface.
 abstract class AuthRepository {
   Stream<UserEntity?> authStateChanges();
 
   UserEntity? get currentUser;
 
-  /// Envoie le code SMS. [onCodeSent] reçoit le `verificationId` à repasser
-  /// à [confirmOtp]. [onAutoVerified] est appelé si Android valide le code
-  /// automatiquement (sans saisie), auquel cas la connexion est déjà faite.
-  Future<void> sendOtp({
-    required String phoneNumber,
-    required void Function(String verificationId) onCodeSent,
-    required void Function(String message) onError,
-    required void Function(UserEntity user) onAutoVerified,
-  });
+  /// Connexion avec un compte Google. Renvoie `null` si l'utilisateur ferme
+  /// le sélecteur de compte sans choisir.
+  ///
+  /// Si une session invité (anonyme) est ouverte, elle est rattachée au
+  /// compte Google : l'utilisateur garde le même `uid` et ce qu'il a déjà
+  /// fait en invité.
+  Future<UserEntity?> signInWithGoogle();
 
-  Future<UserEntity> confirmOtp({
-    required String verificationId,
-    required String smsCode,
-  });
-
-  /// Identité de repli tant qu'aucun numéro n'est vérifié (navigation
+  /// Identité de repli tant que personne n'est connecté (navigation
   /// invité, actions nécessitant un `uid` stable).
   Future<UserEntity> signInAnonymously();
 
   Future<void> signOut();
 
-  /// Supprime le compte Firebase de l'utilisateur connecté.
-  /// Peut échouer si Firebase exige une réauthentification récente.
-  Future<void> deleteAccount();
+  /// Supprime le compte Firebase de l'utilisateur connecté. Si Firebase
+  /// exige une connexion récente, redemande le compte Google puis réessaie.
+  /// Renvoie `false` si l'utilisateur annule cette reconnexion.
+  Future<bool> deleteAccount();
 }

@@ -12,7 +12,28 @@
           "package_name": "com.vitallink.vitallink"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "446238149840-ideq64fijs7b4gi24qavcmq38a49bnm2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vitallink.vitallink",
+            "certificate_hash": "fc065b9cac1032fc6a5881c633794c2824fc6665"
+          }
+        },
+        {
+          "client_id": "446238149840-s89vemjp55na8e07g76aktfs5hvq1h53.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vitallink.vitallink",
+            "certificate_hash": "e963395d960d91502e8b028ea644bd5326af214e"
+          }
+        },
+        {
+          "client_id": "446238149840-dmltetg5g35ot6epn7l9r16us9hsm733.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAuXgqNfE1D7963PRSmK_EPI7tukPWM4TM"
@@ -20,7 +41,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "446238149840-dmltetg5g35ot6epn7l9r16us9hsm733.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "446238149840-pto1m9b6cv2ck9g571j2ga6k5qtpmvmk.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.vitallink.vitallink"
+              }
+            }
+          ]
         }
       }
     }

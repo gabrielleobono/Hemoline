@@ -7,6 +7,7 @@ import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/blood_compatibility.dart';
+import '../../../profile/data/models/donor_profile.dart';
 import '../../data/models/hospital.dart';
 import '../../../home/data/models/blood_alert.dart';
 
@@ -93,7 +94,7 @@ class _ConfirmDonationSheetState extends State<ConfirmDonationSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            "Connecte-toi pour confirmer ta venue (l'authentification n'est pas encore branchée).",
+            'Connecte-toi avec Google (onglet Profil) pour confirmer ta venue.',
           ),
         ),
       );
@@ -102,6 +103,32 @@ class _ConfirmDonationSheetState extends State<ConfirmDonationSheet> {
 
     setState(() => _submitting = true);
     try {
+      // Règle des 90 jours entre deux dons : on lit la date enregistrée dans
+      // le profil donneur (Profil → « J'ai donné du sang »).
+      final donorDoc = await FirebaseFirestore.instance
+          .collection('donors')
+          .doc(user.uid)
+          .get();
+      final donorData = donorDoc.data();
+      if (donorData != null) {
+        final remaining = DonorProfile.fromFirestore(
+          donorData,
+        ).daysUntilEligible;
+        if (remaining > 0) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Votre dernier don est trop récent : vous pourrez redonner '
+                  'dans $remaining jour${remaining > 1 ? 's' : ''}.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+      }
+
       await FirebaseFirestore.instance
           .collection('bloodAlerts')
           .doc(widget.alert.id)

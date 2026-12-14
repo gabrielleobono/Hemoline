@@ -1,9 +1,8 @@
 import '../../domain/entities/user_profile.dart';
 
 /// Sérialisation Firestore de [UserProfile] (`users/{uid}` — cf.
-/// CONTEXT.md). Le document garde `role`/`verified` pour satisfaire les
-/// règles de sécurité héritées du schéma initial, mais `role` n'est pas
-/// exposé par l'entité métier : un seul type de compte dans l'app.
+/// CONTEXT.md). `role` et `verified` sont lus seulement : ils ne sont
+/// modifiables que par un administrateur.
 class UserProfileModel extends UserProfile {
   const UserProfileModel({
     required super.uid,
@@ -15,6 +14,7 @@ class UserProfileModel extends UserProfile {
     required super.region,
     required super.verified,
     required super.isDonor,
+    super.role,
   });
 
   factory UserProfileModel.fromFirestore(
@@ -31,6 +31,7 @@ class UserProfileModel extends UserProfile {
       region: data['region'] as String? ?? '',
       verified: data['verified'] as bool? ?? false,
       isDonor: data['isDonor'] as bool? ?? false,
+      role: data['role'] as String? ?? 'citizen',
     );
   }
 }

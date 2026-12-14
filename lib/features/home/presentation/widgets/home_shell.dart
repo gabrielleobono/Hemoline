@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../providers/blood_alert_notification_watcher.dart';
+import '../providers/push_registration_provider.dart';
 
 /// Coquille de navigation principale (Accueil / Urgences / Pharmacies /
 /// Profil), reprise de la bottom nav des maquettes Figma : icône simple
@@ -20,6 +21,8 @@ class HomeShell extends ConsumerWidget {
     // Garde le watcher de notifications d'alertes sang vivant tant que
     // l'utilisateur reste dans l'app connectée (quel que soit l'onglet).
     ref.watch(bloodAlertNotificationWatcherProvider);
+    // Inscrit l'appareil aux push FCM une fois le profil disponible.
+    ref.watch(pushRegistrationProvider);
     final palette = context.palette;
     return Scaffold(
       body: navigationShell,
