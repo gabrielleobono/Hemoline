@@ -27,11 +27,13 @@ class CompleteProfileScreen extends ConsumerStatefulWidget {
 
 class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
   String _country = 'Cameroun';
   String _city = 'Douala';
   String _region = AfricaLocations.regionOptionsFor('Cameroun').first;
   BloodGroup? _bloodGroup;
   bool _readyToDonate = true;
+  bool _isMedicalStaff = false;
   bool _isSubmitting = false;
   String? _errorMessage;
 
@@ -51,6 +53,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -109,6 +112,14 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       setState(() => _errorMessage = 'Entrez votre nom complet.');
       return;
     }
+    final phone = _phoneController.text.trim();
+    if (phone.isEmpty) {
+      setState(
+        () =>
+            _errorMessage = 'Ajoutez un numéro pour être joignable en urgence.',
+      );
+      return;
+    }
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
@@ -118,6 +129,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           .read(profileCreationControllerProvider)
           .createProfile(
             displayName: name,
+            phone: phone,
             country: _country,
             city: _city,
             region: _region,
@@ -131,7 +143,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           .timeout(const Duration(seconds: 6), onTimeout: () {});
       markProfileComplete();
       if (!mounted) return;
-      context.go(AppRoutes.home);
+      context.go(_isMedicalStaff ? AppRoutes.staffApplication : AppRoutes.home);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -178,7 +190,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Renseignez ces 3 informations essentielles pour commencer.',
+              'Renseignez vos informations pour commencer.',
               style: TextStyle(fontSize: 13, color: palette.textSecondary),
             ),
             const SizedBox(height: 24),
@@ -196,6 +208,57 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(color: palette.border),
                 ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            _FieldLabel('NUMÉRO DE TÉLÉPHONE'),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _phoneController,
+              keyboardType: TextInputType.phone,
+              style: TextStyle(color: palette.textPrimary),
+              decoration: InputDecoration(
+                hintText: '+237 6 00 00 00 00',
+                filled: true,
+                fillColor: palette.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: palette.border),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            _FieldLabel('TYPE DE COMPTE'),
+            const SizedBox(height: 6),
+            Container(
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: palette.border),
+              ),
+              child: Column(
+                children: [
+                  RadioListTile<bool>(
+                    value: false,
+                    groupValue: _isMedicalStaff,
+                    onChanged: (value) =>
+                        setState(() => _isMedicalStaff = value ?? false),
+                    title: const Text('Citoyen / donneur'),
+                    subtitle: const Text(
+                      'Recevoir et publier des alertes citoyennes',
+                    ),
+                  ),
+                  RadioListTile<bool>(
+                    value: true,
+                    groupValue: _isMedicalStaff,
+                    onChanged: (value) =>
+                        setState(() => _isMedicalStaff = value ?? true),
+                    title: const Text('Personnel soignant'),
+                    subtitle: const Text(
+                      'Soumettre un matricule et un justificatif',
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 18),

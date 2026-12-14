@@ -55,6 +55,27 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // --- staffApplications/{uid} : dossier de vérification d'un soignant. ---
+    // Le candidat peut créer ou mettre à jour son dossier, mais ne peut jamais
+    // s'attribuer le rôle medical_staff ni le statut approved. La validation
+    // est faite par le back-office via Admin SDK.
+    match /staffApplications/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) &&
+          request.resource.data.uid == uid &&
+          request.resource.data.status == 'pending' &&
+          request.resource.data.keys().hasOnly([
+            'uid', 'fullName', 'facilityName', 'profession', 'matricule',
+            'documentPath', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          request.resource.data.fullName is string &&
+          request.resource.data.facilityName is string &&
+          request.resource.data.profession is string &&
+          request.resource.data.matricule is string &&
+          request.resource.data.documentPath is string;
+      allow delete: if false;
+    }
+
     // --- donors/{uid} : jamais listable, chacun ne lit/écrit que le sien. ---
     // Les Cloud Functions (Admin SDK) contournent ces règles pour le matching.
     match /donors/{uid} {

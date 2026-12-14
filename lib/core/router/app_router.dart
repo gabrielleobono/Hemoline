@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/screens/complete_profile_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
+import '../../features/auth/presentation/screens/staff_application_screen.dart';
 import '../../features/blood_requests/presentation/screens/create_alert_screen.dart';
 import '../../features/blood_requests/presentation/screens/emergency_detail_screen.dart';
 import '../../features/blood_requests/presentation/screens/emergency_screen.dart';
@@ -22,6 +23,7 @@ abstract final class AppRoutes {
   static const splash = '/splash';
   static const login = '/login';
   static const completeProfile = '/complete-profile';
+  static const staffApplication = '/staff-application';
   static const home = '/home';
   static const emergencies = '/emergencies';
   static const pharmacies = '/pharmacies';
@@ -101,6 +103,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.completeProfile,
       builder: (context, state) => const CompleteProfileScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.staffApplication,
+      builder: (context, state) => const StaffApplicationScreen(),
     ),
     GoRoute(
       path: AppRoutes.scan,
