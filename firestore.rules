@@ -61,7 +61,9 @@ service cloud.firestore {
     // est faite par le back-office via Admin SDK.
     match /staffApplications/{uid} {
       allow read: if isOwner(uid);
+      // Un dossier approuvé est figé : le candidat ne peut plus le modifier.
       allow create, update: if isOwner(uid) &&
+          (request.method == 'create' || resource.data.status != 'approved') &&
           request.resource.data.uid == uid &&
           request.resource.data.status == 'pending' &&
           request.resource.data.keys().hasOnly([

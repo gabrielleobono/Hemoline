@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../core/api/vitallink_api.dart';
 
 class StaffApplication {
   const StaffApplication({
@@ -41,12 +44,15 @@ class StaffApplication {
 class StaffApplicationRepository {
   StaffApplicationRepository({
     FirebaseFirestore? firestore,
-    FirebaseStorage? storage,
+    http.Client? client,
+    Future<Map<String, String>?> Function()? headersProvider,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
-       _storage = storage ?? FirebaseStorage.instance;
+       _client = client ?? http.Client(),
+       _headers = headersProvider ?? VitalLinkApi.authHeaders;
 
   final FirebaseFirestore _firestore;
-  final FirebaseStorage _storage;
+  final http.Client _client;
+  final Future<Map<String, String>?> Function() _headers;
 
   Stream<StaffApplication?> watch(String uid) {
     return _firestore
@@ -68,20 +74,42 @@ class StaffApplicationRepository {
     required String matricule,
     required File document,
   }) async {
-    final path = 'staffApplications/$uid/verification_document.jpg';
-    await _storage
-        .ref(path)
-        .putFile(document, SettableMetadata(contentType: 'image/jpeg'));
+    await _uploadDocument(document);
     await _firestore.collection('staffApplications').doc(uid).set({
       'uid': uid,
       'fullName': fullName,
       'facilityName': facilityName,
       'profession': profession,
       'matricule': matricule,
-      'documentPath': path,
+      'documentPath': 'staff-documents/$uid',
       'status': 'pending',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// Le justificatif est envoyé au back-office VitalLink (disque privé du
+  /// serveur), pas à Firebase Storage : l'API vérifie le jeton de
+  /// l'utilisateur et le type réel du fichier.
+  Future<void> _uploadDocument(File document) async {
+    final url = VitalLinkApi.endpoint('staff-documents');
+    final headers = await _headers();
+    if (url.isEmpty || headers == null) {
+      throw StateError('API VitalLink indisponible ou utilisateur déconnecté.');
+    }
+    final response = await _client
+        .post(
+          Uri.parse(url),
+          headers: headers,
+          body: jsonEncode({
+            'image': base64Encode(await document.readAsBytes()),
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    if (response.statusCode != 201) {
+      throw StateError(
+        'Envoi du justificatif refusé (${response.statusCode}).',
+      );
+    }
   }
 }
