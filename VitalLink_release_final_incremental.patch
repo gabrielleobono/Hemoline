@@ -1,0 +1,344 @@
+diff --git a/lib/features/auth/presentation/screens/complete_profile_screen.dart b/lib/features/auth/presentation/screens/complete_profile_screen.dart
+index e7c925c..8abf383 100644
+--- a/lib/features/auth/presentation/screens/complete_profile_screen.dart
++++ b/lib/features/auth/presentation/screens/complete_profile_screen.dart
+@@ -1,11 +1,15 @@
++import 'dart:io';
++
+ import 'package:flutter/material.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:go_router/go_router.dart';
++import 'package:image_picker/image_picker.dart';
+ 
+ import '../../../../core/router/app_router.dart';
+ import '../../../../core/theme/app_colors.dart';
+ import '../../../../core/theme/app_palette.dart';
+ import '../../../../core/utils/blood_compatibility.dart';
++import '../../data/staff_application_repository.dart';
+ import '../../../profile/presentation/providers/profile_providers.dart';
+ import '../../data/datasources/africa_locations.dart';
+ import '../providers/auth_providers.dart';
+@@ -28,6 +32,9 @@ class CompleteProfileScreen extends ConsumerStatefulWidget {
+ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
+   final _nameController = TextEditingController();
+   final _phoneController = TextEditingController();
++  final _facilityController = TextEditingController();
++  final _professionController = TextEditingController();
++  final _matriculeController = TextEditingController();
+   String _country = 'Cameroun';
+   String _city = 'Douala';
+   String _region = AfricaLocations.regionOptionsFor('Cameroun').first;
+@@ -36,6 +43,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
+   bool _isMedicalStaff = false;
+   bool _isSubmitting = false;
+   String? _errorMessage;
++  File? _verificationDocument;
+ 
+   @override
+   void initState() {
+@@ -54,9 +62,24 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
+   void dispose() {
+     _nameController.dispose();
+     _phoneController.dispose();
++    _facilityController.dispose();
++    _professionController.dispose();
++    _matriculeController.dispose();
+     super.dispose();
+   }
+ 
++  Future<void> _pickVerificationDocument() async {
++    final image = await ImagePicker().pickImage(
++      source: ImageSource.gallery,
++      imageQuality: 85,
++      maxWidth: 2400,
++      maxHeight: 2400,
++    );
++    if (image != null && mounted) {
++      setState(() => _verificationDocument = File(image.path));
++    }
++  }
++
+   Future<void> _pickCountry() async {
+     final countries = AfricaLocations.citiesByCountry.keys.toList();
+     final selected = await showModalBottomSheet<String>(
+@@ -119,6 +142,17 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
+       );
+       return;
+     }
++    if (_isMedicalStaff &&
++        (_facilityController.text.trim().isEmpty ||
++            _professionController.text.trim().isEmpty ||
++            _matriculeController.text.trim().isEmpty ||
++            _verificationDocument == null)) {
++      setState(
++        () => _errorMessage =
++            'Ajoutez votre établissement, votre fonction, votre matricule et le justificatif.',
++      );
++      return;
++    }
+     setState(() {
+       _isSubmitting = true;
+       _errorMessage = null;
+@@ -140,9 +174,21 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
+           // serveur. Sur un réseau faible, on n'attend pas indéfiniment —
+           // la synchronisation se termine en arrière-plan.
+           .timeout(const Duration(seconds: 6), onTimeout: () {});
++      if (_isMedicalStaff) {
++        final user = ref.read(authRepositoryProvider).currentUser;
++        if (user == null) throw StateError('Utilisateur non connecté');
++        await StaffApplicationRepository().submit(
++          uid: user.uid,
++          fullName: name,
++          facilityName: _facilityController.text.trim(),
++          profession: _professionController.text.trim(),
++          matricule: _matriculeController.text.trim(),
++          document: _verificationDocument!,
++        );
++      }
+       markProfileComplete();
+       if (!mounted) return;
+-      context.go(_isMedicalStaff ? AppRoutes.staffApplication : AppRoutes.home);
++      context.go(AppRoutes.home);
+     } catch (e) {
+       if (!mounted) return;
+       setState(() {
+@@ -262,6 +308,54 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
+                 ],
+               ),
+             ),
++            if (_isMedicalStaff) ...[
++              const SizedBox(height: 18),
++              Text(
++                'VÉRIFICATION DU PERSONNEL SOIGNANT',
++                style: TextStyle(
++                  fontSize: 11,
++                  fontWeight: FontWeight.w700,
++                  letterSpacing: 0.5,
++                  color: palette.textSecondary,
++                ),
++              ),
++              const SizedBox(height: 8),
++              _StaffTextField(
++                controller: _facilityController,
++                label: 'Établissement de santé',
++                hint: 'Hôpital ou banque de sang',
++              ),
++              const SizedBox(height: 12),
++              _StaffTextField(
++                controller: _professionController,
++                label: 'Fonction',
++                hint: 'Médecin, infirmier, technicien…',
++              ),
++              const SizedBox(height: 12),
++              _StaffTextField(
++                controller: _matriculeController,
++                label: 'Matricule professionnel',
++                hint: 'Votre identifiant officiel',
++              ),
++              const SizedBox(height: 12),
++              OutlinedButton.icon(
++                onPressed: _isSubmitting ? null : _pickVerificationDocument,
++                icon: const Icon(Icons.upload_file_outlined),
++                label: Text(
++                  _verificationDocument == null
++                      ? 'Ajouter le justificatif en photo'
++                      : 'Justificatif sélectionné',
++                ),
++                style: OutlinedButton.styleFrom(
++                  foregroundColor: AppColors.primary,
++                  padding: const EdgeInsets.symmetric(vertical: 14),
++                  side: BorderSide(color: palette.border),
++                  shape: RoundedRectangleBorder(
++                    borderRadius: BorderRadius.circular(14),
++                  ),
++                ),
++              ),
++            ],
+             const SizedBox(height: 18),
+             Row(
+               children: [
+@@ -435,6 +529,37 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
+   }
+ }
+ 
++class _StaffTextField extends StatelessWidget {
++  const _StaffTextField({
++    required this.controller,
++    required this.label,
++    required this.hint,
++  });
++
++  final TextEditingController controller;
++  final String label;
++  final String hint;
++
++  @override
++  Widget build(BuildContext context) {
++    final palette = context.palette;
++    return TextField(
++      controller: controller,
++      textCapitalization: TextCapitalization.words,
++      decoration: InputDecoration(
++        labelText: label,
++        hintText: hint,
++        filled: true,
++        fillColor: palette.surface,
++        border: OutlineInputBorder(
++          borderRadius: BorderRadius.circular(14),
++          borderSide: BorderSide(color: palette.border),
++        ),
++      ),
++    );
++  }
++}
++
+ class _FieldLabel extends StatelessWidget {
+   const _FieldLabel(this.text);
+ 
+diff --git a/lib/features/profile/data/models/donor_profile.dart b/lib/features/profile/data/models/donor_profile.dart
+index a1ae7bb..28fa89e 100644
+--- a/lib/features/profile/data/models/donor_profile.dart
++++ b/lib/features/profile/data/models/donor_profile.dart
+@@ -42,7 +42,7 @@ class DonorProfile {
+       lastDonation = last.toDate();
+     }
+     return DonorProfile(
+-      bloodGroup: data['bloodGroup'] as String? ?? 'O+',
++      bloodGroup: data['bloodGroup'] as String? ?? '',
+       available: data['available'] as bool? ?? true,
+       lastDonationAt: lastDonation,
+     );
+diff --git a/lib/features/profile/data/repositories/profile_repository_impl.dart b/lib/features/profile/data/repositories/profile_repository_impl.dart
+index 168b5a2..e3eebde 100644
+--- a/lib/features/profile/data/repositories/profile_repository_impl.dart
++++ b/lib/features/profile/data/repositories/profile_repository_impl.dart
+@@ -53,6 +53,19 @@ class ProfileRepositoryImpl implements ProfileRepository {
+     }, SetOptions(merge: true));
+   }
+ 
++  @override
++  Future<void> updateBloodGroup(String uid, String? bloodGroup) async {
++    final donorRef = _firestore.collection('donors').doc(uid);
++    final donorSnapshot = await donorRef.get();
++    final data = donorSnapshot.data();
++
++    await donorRef.set({
++      'bloodGroup': bloodGroup,
++      'available': data?['available'] as bool? ?? false,
++      'lastDonationAt': data?['lastDonationAt'],
++    });
++  }
++
+   @override
+   Future<void> setDonorAvailability(String uid, bool available) async {
+     await _firestore.collection('donors').doc(uid).set({
+diff --git a/lib/features/profile/domain/repositories/profile_repository.dart b/lib/features/profile/domain/repositories/profile_repository.dart
+index 93ccd9c..edb985b 100644
+--- a/lib/features/profile/domain/repositories/profile_repository.dart
++++ b/lib/features/profile/domain/repositories/profile_repository.dart
+@@ -18,6 +18,9 @@ abstract class ProfileRepository {
+   /// Enregistre la date du dernier don (règle des 90 jours entre deux dons).
+   Future<void> setLastDonation(String uid, DateTime date);
+ 
++  /// Ajoute, modifie ou efface le groupe sanguin déclaré dans `donors/{uid}`.
++  Future<void> updateBloodGroup(String uid, String? bloodGroup);
++
+   /// Complète le profil après connexion Google ; le téléphone est une donnée
+   /// de contact saisie dans le profil et non un facteur d'authentification.
+   Future<void> createProfile({
+diff --git a/lib/features/profile/presentation/providers/profile_providers.dart b/lib/features/profile/presentation/providers/profile_providers.dart
+index 28245ed..93d5c0d 100644
+--- a/lib/features/profile/presentation/providers/profile_providers.dart
++++ b/lib/features/profile/presentation/providers/profile_providers.dart
+@@ -50,6 +50,11 @@ class DonorAvailabilityController {
+     final uid = await _ref.read(currentUserIdProvider.future);
+     await _ref.read(profileRepositoryProvider).setLastDonation(uid, date);
+   }
++
++  Future<void> setBloodGroup(String? bloodGroup) async {
++    final uid = await _ref.read(currentUserIdProvider.future);
++    await _ref.read(profileRepositoryProvider).updateBloodGroup(uid, bloodGroup);
++  }
+ }
+ 
+ final donorAvailabilityControllerProvider =
+diff --git a/lib/features/profile/presentation/screens/profile_screen.dart b/lib/features/profile/presentation/screens/profile_screen.dart
+index 4e70350..a1fa2bf 100644
+--- a/lib/features/profile/presentation/screens/profile_screen.dart
++++ b/lib/features/profile/presentation/screens/profile_screen.dart
+@@ -9,6 +9,7 @@ import '../../../../core/services/launcher_service.dart';
+ import '../../../../core/theme/app_colors.dart';
+ import '../../../../core/theme/app_palette.dart';
+ import '../../../../core/theme/theme_mode_provider.dart';
++import '../../../../core/utils/blood_compatibility.dart';
+ import '../../../../core/widgets/vital_link_logo.dart';
+ import '../../../auth/data/staff_application_repository.dart';
+ import '../../../auth/presentation/providers/auth_providers.dart';
+@@ -157,6 +158,43 @@ class _ProfileBody extends ConsumerWidget {
+     }
+   }
+ 
++  Future<void> _editBloodGroup(BuildContext context, WidgetRef ref) async {
++    final current = BloodCompatibility.fromLabel(donor?.bloodGroup ?? '');
++    final selected = await showDialog<BloodGroup>(
++      context: context,
++      builder: (dialogContext) => AlertDialog(
++        title: const Text('Groupe sanguin'),
++        content: SizedBox(
++          width: double.maxFinite,
++          child: ListView(
++            shrinkWrap: true,
++            children: [
++              for (final group in BloodGroup.values)
++                ListTile(
++                  title: Text(group.label),
++                  trailing: current == group
++                      ? const Icon(Icons.check, color: AppColors.primary)
++                      : null,
++                  onTap: () => Navigator.of(dialogContext).pop(group),
++                ),
++            ],
++          ),
++        ),
++      ),
++    );
++    if (selected == null || !context.mounted) return;
++    try {
++      await ref
++          .read(donorAvailabilityControllerProvider)
++          .setBloodGroup(selected.label);
++    } catch (_) {
++      if (!context.mounted) return;
++      ScaffoldMessenger.of(context).showSnackBar(
++        const SnackBar(content: Text('Impossible de mettre à jour le groupe.')),
++      );
++    }
++  }
++
+   Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+     final confirmed = await showDialog<bool>(
+       context: context,
+@@ -283,7 +321,7 @@ class _ProfileBody extends ConsumerWidget {
+           ),
+           const SizedBox(height: 12),
+         ],
+-        if (staffApplication == null && user.role == 'citizen') ...[
++        if (staffApplication == null && user?.role == 'citizen') ...[
+           _Card(
+             child: ListTile(
+               contentPadding: EdgeInsets.zero,
+@@ -407,6 +445,14 @@ class _ProfileBody extends ConsumerWidget {
+                     : 'Activez pour être notifié des urgences compatibles',
+                 style: TextStyle(fontSize: 12, color: palette.textSecondary),
+               ),
++              Align(
++                alignment: Alignment.centerRight,
++                child: TextButton.icon(
++                  onPressed: () => _editBloodGroup(context, ref),
++                  icon: const Icon(Icons.edit_outlined, size: 16),
++                  label: const Text('Modifier mon groupe'),
++                ),
++              ),
+               const SizedBox(height: 12),
+               Container(
+                 padding: const EdgeInsets.all(10),
