@@ -2,9 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/blood_compatibility.dart';
+import '../../../auth/data/datasources/africa_locations.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
 import '../../data/models/hospital.dart';
@@ -26,6 +28,18 @@ final _hospitalsListProvider = FutureProvider<List<Hospital>>((ref) async {
       .toList();
 });
 
+/// Choix « Mon hôpital n'est pas dans la liste » renvoyé par la liste.
+const _otherHospital = Hospital(
+  id: '__other__',
+  name: '',
+  address: '',
+  phone: '',
+  city: '',
+  location: GeoPoint(0, 0),
+);
+
+/// "Nouvelle alerte" : tout tient sur un écran — en urgence, la vitesse
+/// prime. Groupe, poches, hôpital, puis un seul bouton pour diffuser.
 class CreateAlertScreen extends ConsumerStatefulWidget {
   const CreateAlertScreen({super.key});
 
@@ -36,6 +50,10 @@ class CreateAlertScreen extends ConsumerStatefulWidget {
 class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
   BloodGroup? _bloodGroup;
   Hospital? _hospital;
+
+  /// L'hôpital a été saisi à la main (absent de `hospitals/`). L'alerte
+  /// reste alors citoyenne, même publiée par un soignant vérifié.
+  bool _hospitalCustom = false;
   int _unitsNeeded = 1;
   String _criticality = 'high';
 
@@ -53,7 +71,11 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
   }
 
   bool get _canSubmit =>
-      _bloodGroup != null && _hospital != null && !_isSubmitting;
+      _bloodGroup != null &&
+      _hospital != null &&
+      // Sans fiche hôpital, ce numéro est le seul moyen de joindre l'auteur.
+      (!_hospitalCustom || _phoneController.text.trim().isNotEmpty) &&
+      !_isSubmitting;
 
   Future<void> _submit() async {
     final bloodGroup = _bloodGroup;
@@ -80,7 +102,14 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
       // Le badge vérifié vient uniquement du profil, validé par un
       // administrateur dans le back-office : les règles Firestore refusent
       // toute alerte `medical_staff` d'un compte non vérifié.
-      final isVerifiedCaregiver = profile?.isVerifiedMedicalStaff ?? false;
+      // Un hôpital saisi à la main n'est vérifié par personne : l'alerte
+      // reste citoyenne, quel que soit le statut de l'auteur.
+      final isVerifiedCaregiver =
+          !_hospitalCustom && (profile?.isVerifiedMedicalStaff ?? false);
+      final country = profile?.country ?? '';
+      final region = _hospitalCustom && hospital.city != profile?.city
+          ? AfricaLocations.defaultRegionFor(country, hospital.city)
+          : profile?.region ?? '';
 
       final contactPhone = _phoneController.text.trim().isNotEmpty
           ? _phoneController.text.trim()
@@ -93,11 +122,12 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
             'compatibleGroups': compatible,
             'units': _unitsNeeded,
             'criticality': _criticality,
-            'hospitalId': hospital.id,
+            'hospitalId': _hospitalCustom ? '' : hospital.id,
+            if (_hospitalCustom) 'hospitalCustom': true,
             'location': hospital.location,
             'createdBy': user.uid,
-            'country': profile?.country ?? '',
-            'region': profile?.region ?? '',
+            'country': country,
+            'region': region,
             'status': 'open',
             'createdAt': FieldValue.serverTimestamp(),
             'expiresAt': Timestamp.fromDate(
@@ -126,548 +156,939 @@ class _CreateAlertScreenState extends ConsumerState<CreateAlertScreen> {
       setState(() {
         _isSubmitting = false;
         _errorMessage = error.code == 'permission-denied'
-            ? 'Publication refusée : droits insuffisants. Réessayez plus tard.'
-            : 'La publication a échoué. Vérifiez votre connexion et réessayez.';
+            ? 'Publication refusée. Réessayez plus tard.'
+            : 'Échec. Vérifiez votre connexion.';
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
-        _errorMessage =
-            'La publication a échoué. Vérifiez votre connexion et réessayez.';
+        _errorMessage = 'Échec. Vérifiez votre connexion.';
       });
     }
+  }
+
+  Future<void> _pickHospital(List<Hospital> hospitals) async {
+    FocusScope.of(context).unfocus();
+    if (hospitals.isEmpty) return _enterHospital();
+    final picked = await showModalBottomSheet<Hospital>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: context.palette.surface,
+      builder: (sheetContext) => _HospitalSheet(
+        hospitals: hospitals,
+        selected: _hospitalCustom ? null : _hospital,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (identical(picked, _otherHospital)) return _enterHospital();
+    setState(() {
+      // L'ancien numéro venait peut-être d'un autre hôpital.
+      final previousPhone = _hospital?.phone ?? '';
+      if (_phoneController.text.trim().isEmpty ||
+          _phoneController.text.trim() == previousPhone) {
+        _phoneController.text = picked.phone;
+      }
+      _hospital = picked;
+      _hospitalCustom = false;
+    });
+  }
+
+  /// Saisie d'un hôpital absent de la liste : nom, ville, et position.
+  Future<void> _enterHospital() async {
+    final profile = ref.read(userProfileProvider).asData?.value;
+    final country = profile?.country ?? '';
+    final cities = AfricaLocations.citiesByCountry[country] ?? const [];
+    final entered = await showModalBottomSheet<Hospital>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: context.palette.surface,
+      builder: (sheetContext) => _CustomHospitalSheet(
+        country: country,
+        cities: cities,
+        initial: _hospitalCustom ? _hospital : null,
+        defaultCity: profile?.city ?? '',
+      ),
+    );
+    if (entered == null || !mounted) return;
+    setState(() {
+      if (!_hospitalCustom &&
+          _phoneController.text.trim() == (_hospital?.phone ?? '')) {
+        _phoneController.text = profile?.phone ?? '';
+      }
+      _hospital = entered;
+      _hospitalCustom = true;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final hospitalsAsync = ref.watch(_hospitalsListProvider);
+    final profile = ref.watch(userProfileProvider).asData?.value;
 
     return Scaffold(
       backgroundColor: palette.background,
       appBar: AppBar(
         backgroundColor: palette.background,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: palette.textPrimary),
+          icon: Icon(Icons.close_rounded, color: palette.textPrimary),
+          tooltip: 'Fermer',
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          'Lancer Une Urgence Sang',
-          style: TextStyle(
-            color: palette.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        centerTitle: false,
       ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        decoration: BoxDecoration(
-          color: palette.surface,
-          border: Border(top: BorderSide(color: palette.border)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _canSubmit ? _submit : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  disabledBackgroundColor: AppColors.primary.withValues(
-                    alpha: 0.35,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
-                ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white,
-                          ),
-                        ),
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
-                          Icon(Icons.play_arrow, color: Colors.white, size: 20),
-                          SizedBox(width: 8),
-                          Text(
-                            "DIFFUSER L'ALERTE D'URGENCE",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Notification prioritaire envoyée aux donneurs compatibles à proximité.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: palette.textSecondary, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        children: [
-          Row(
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
+              if (_errorMessage != null) ...[
+                Text(
+                  _errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.water_drop,
-                  color: Colors.white,
-                  size: 14,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Groupe sanguin requis',
-                style: TextStyle(
-                  color: palette.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                const SizedBox(height: 12),
+              ],
+              SizedBox(
+                width: double.infinity,
+                height: 58,
+                child: FilledButton.icon(
+                  onPressed: _canSubmit ? _submit : null,
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.4,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.campaign_rounded),
+                  label: const Text('Diffuser l’alerte'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: palette.border,
+                    textStyle: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
           Text(
-            'Sélectionnez le groupe ciblé',
-            style: TextStyle(color: palette.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 14),
-
-          _buildBloodGroupGrid(palette),
-
-          const SizedBox(height: 24),
-
-          Text(
-            'Nombre de poches',
+            'Nouvelle alerte',
             style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1,
               color: palette.textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          _BadgeLine(profile: profile, hospitalCustom: _hospitalCustom),
+          const SizedBox(height: 28),
+          const _Label('Groupe recherché'),
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.15,
+            children: [
+              for (final group in BloodGroup.values)
+                _GroupTile(
+                  label: group.label,
+                  selected: _bloodGroup == group,
+                  onTap: _isSubmitting
+                      ? null
+                      : () => setState(() => _bloodGroup = group),
+                ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          const _Label('Poches'),
           Row(
             children: [
-              _buildStepButton(
-                palette: palette,
-                icon: Icons.remove,
+              _RoundStep(
+                icon: Icons.remove_rounded,
                 onTap: _isSubmitting || _unitsNeeded <= 1
                     ? null
                     : () => setState(() => _unitsNeeded--),
               ),
-              Container(
-                width: 60,
-                alignment: Alignment.center,
+              Expanded(
                 child: Text(
                   '$_unitsNeeded',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
+                    fontSize: 40,
+                    fontWeight: FontWeight.w800,
                     color: palette.textPrimary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-              _buildStepButton(
-                palette: palette,
-                icon: Icons.add,
-                onTap: _isSubmitting
+              _RoundStep(
+                icon: Icons.add_rounded,
+                onTap: _isSubmitting || _unitsNeeded >= 20
                     ? null
                     : () => setState(() => _unitsNeeded++),
               ),
-              const SizedBox(width: 16),
-              Text(
-                'Poches calibrées de 450ml',
-                style: TextStyle(color: palette.textSecondary, fontSize: 13),
-              ),
             ],
           ),
-
-          const SizedBox(height: 24),
-
-          Text(
-            "Niveau d'urgence",
-            style: TextStyle(
-              color: palette.textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 10),
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 'medium', label: Text('Normal')),
-              ButtonSegment(value: 'high', label: Text('Urgent')),
-              ButtonSegment(value: 'critical', label: Text('Critique')),
-            ],
-            selected: {_criticality},
-            onSelectionChanged: _isSubmitting
-                ? null
-                : (value) => setState(() => _criticality = value.first),
-          ),
-
           const SizedBox(height: 28),
-
+          const _Label('Urgence'),
           Row(
             children: [
-              const Icon(
-                Icons.local_hospital,
-                color: AppColors.primary,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Destination hospitalière',
-                style: TextStyle(
-                  color: palette.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Point de réception et transmission',
-            style: TextStyle(color: palette.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 14),
-
-          Text(
-            'Hôpital / Clinique',
-            style: TextStyle(color: palette.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 6),
-          hospitalsAsync.when(
-            data: (hospitals) {
-              if (hospitals.isEmpty) {
-                return Text(
-                  "Aucun hôpital enregistré.",
-                  style: TextStyle(color: palette.textSecondary),
-                );
-              }
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: palette.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: palette.border),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<Hospital>(
-                    value: _hospital,
-                    isExpanded: true,
-                    dropdownColor: palette.surface,
-                    hint: Text(
-                      'Sélectionner un établissement',
-                      style: TextStyle(
-                        color: palette.textSecondary,
-                        fontSize: 14,
-                      ),
-                    ),
-                    items: [
-                      for (final hospital in hospitals)
-                        DropdownMenuItem(
-                          value: hospital,
-                          child: Text(
-                            '${hospital.name} (${hospital.city})',
-                            style: TextStyle(
-                              color: palette.textPrimary,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                    ],
-                    onChanged: _isSubmitting
+              for (final (value, label, color) in const [
+                ('medium', 'Normale', AppColors.info),
+                ('high', 'Urgente', AppColors.warning),
+                ('critical', 'Vitale', AppColors.primary),
+              ]) ...[
+                if (value != 'medium') const SizedBox(width: 10),
+                Expanded(
+                  child: _LevelChip(
+                    label: label,
+                    color: color,
+                    selected: _criticality == value,
+                    onTap: _isSubmitting
                         ? null
-                        : (value) {
-                            setState(() {
-                              _hospital = value;
-                              if (value != null &&
-                                  _phoneController.text.trim().isEmpty) {
-                                _phoneController.text = value.phone;
-                              }
-                            });
-                          },
+                        : () => setState(() => _criticality = value),
                   ),
                 ),
-              );
-            },
-            loading: () => const LinearProgressIndicator(),
-            error: (_, _) => Text(
-              'Erreur de chargement des hôpitaux.',
-              style: TextStyle(color: palette.textSecondary),
+              ],
+            ],
+          ),
+          const SizedBox(height: 28),
+          const _Label('Hôpital'),
+          hospitalsAsync.when(
+            data: (hospitals) => _PickerField(
+              icon: Icons.local_hospital_outlined,
+              value: _hospital?.name,
+              caption: _hospitalCustom
+                  ? '${_hospital?.city} · non référencé'
+                  : _hospital?.city,
+              placeholder: hospitals.isEmpty
+                  ? 'Indiquer l’hôpital'
+                  : 'Choisir l’hôpital',
+              onTap: _isSubmitting ? null : () => _pickHospital(hospitals),
+            ),
+            loading: () => const _PickerField(
+              icon: Icons.local_hospital_outlined,
+              placeholder: 'Chargement…',
+            ),
+            // Liste injoignable : la saisie à la main reste possible.
+            error: (_, _) => _PickerField(
+              icon: Icons.local_hospital_outlined,
+              value: _hospital?.name,
+              caption: _hospital?.city,
+              placeholder: 'Indiquer l’hôpital',
+              onTap: _isSubmitting ? null : _enterHospital,
             ),
           ),
-
-          const SizedBox(height: 14),
-
-          Text(
-            'Service & Bâtiment',
-            style: TextStyle(color: palette.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 6),
-          _buildTextField(
-            palette: palette,
+          const SizedBox(height: 12),
+          _Field(
             controller: _departmentController,
-            hintText: 'Ex. Service Réanimation Pédiatrique - Bâtiment B',
+            hint: 'Service (optionnel)',
             icon: Icons.meeting_room_outlined,
+            enabled: !_isSubmitting,
           ),
-
-          const SizedBox(height: 14),
-
-          Text(
-            'Numéro direct de la permanence ou du médecin',
-            style: TextStyle(color: palette.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 6),
-          _buildTextField(
-            palette: palette,
+          const SizedBox(height: 12),
+          _Field(
             controller: _phoneController,
-            hintText: '+237 233 42 12 34',
-            keyboardType: TextInputType.phone,
+            hint: 'Téléphone de contact',
             icon: Icons.phone_outlined,
+            keyboardType: TextInputType.phone,
+            enabled: !_isSubmitting,
+            onChanged: (_) => setState(() {}),
           ),
-
-          const SizedBox(height: 24),
-
-          _AlertBadgeNotice(
-            profile: ref.watch(userProfileProvider).asData?.value,
-          ),
-
-          if (_errorMessage != null) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Text(
-                _errorMessage!,
-                style: TextStyle(color: palette.textPrimary, fontSize: 13),
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 24),
         ],
       ),
     );
   }
+}
 
-  Widget _buildBloodGroupGrid(AppPalette palette) {
-    final groups = BloodGroup.values;
+class _Label extends StatelessWidget {
+  const _Label(this.text);
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: groups.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 1.5,
-      ),
-      itemBuilder: (context, index) {
-        final group = groups[index];
-        final isSelected = _bloodGroup == group;
+  final String text;
 
-        return InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: _isSubmitting
-              ? null
-              : () => setState(() => _bloodGroup = isSelected ? null : group),
-          child: Container(
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isSelected ? AppColors.primary : palette.surface,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isSelected ? AppColors.primary : palette.border,
-                width: isSelected ? 1.5 : 1,
-              ),
-            ),
-            child: Text(
-              group.label,
-              style: TextStyle(
-                color: isSelected ? Colors.white : palette.textPrimary,
-                fontSize: 16,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildStepButton({
-    required AppPalette palette,
-    required IconData icon,
-    required VoidCallback? onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: palette.border),
-        ),
-        child: Icon(
-          icon,
-          color: onTap != null
-              ? palette.textPrimary
-              : palette.textSecondary.withValues(alpha: 0.4),
-          size: 20,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextField({
-    required AppPalette palette,
-    required TextEditingController controller,
-    required String hintText,
-    IconData? icon,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return TextField(
-      controller: controller,
-      enabled: !_isSubmitting,
-      keyboardType: keyboardType,
-      style: TextStyle(color: palette.textPrimary, fontSize: 14),
-      decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: TextStyle(color: palette.textSecondary, fontSize: 13),
-        prefixIcon: icon != null
-            ? Icon(icon, color: palette.textSecondary, size: 20)
-            : null,
-        filled: true,
-        fillColor: palette.surface,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: palette.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: palette.border),
-        ),
-        focusedBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+          color: context.palette.textPrimary,
         ),
       ),
     );
   }
 }
 
-/// Explique quel badge portera l'alerte. Le statut « soignant vérifié » est
-/// attribué par l'équipe VitalLink depuis le back-office : rien à saisir ici.
-class _AlertBadgeNotice extends StatelessWidget {
-  const _AlertBadgeNotice({required this.profile});
+/// Une ligne : quel badge portera l'alerte. Le statut « soignant vérifié »
+/// est attribué par l'équipe Hemoline depuis le back-office.
+class _BadgeLine extends StatelessWidget {
+  const _BadgeLine({required this.profile, required this.hospitalCustom});
 
   final UserProfile? profile;
+  final bool hospitalCustom;
+
+  @override
+  Widget build(BuildContext context) {
+    final verified =
+        !hospitalCustom && (profile?.isVerifiedMedicalStaff ?? false);
+    final pending = profile?.isPendingMedicalStaff ?? false;
+    final color = verified ? AppColors.success : context.palette.textSecondary;
+    return Row(
+      children: [
+        Icon(
+          verified ? Icons.verified_rounded : Icons.shield_outlined,
+          size: 18,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            verified
+                ? 'Alerte vérifiée'
+                : pending
+                ? 'Alerte citoyenne · vérification en cours'
+                : 'Alerte citoyenne',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GroupTile extends StatelessWidget {
+  const _GroupTile({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final verified = profile?.isVerifiedMedicalStaff ?? false;
-    final pending = profile?.isPendingMedicalStaff ?? false;
-    final accent = verified ? AppColors.success : AppColors.info;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.border),
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : palette.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected ? AppColors.primary : palette.border,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.3),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: selected ? Colors.white : palette.textPrimary,
+          ),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    );
+  }
+}
+
+class _RoundStep extends StatelessWidget {
+  const _RoundStep({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return IconButton.filledTonal(
+      onPressed: onTap,
+      iconSize: 28,
+      style: IconButton.styleFrom(
+        minimumSize: const Size(60, 60),
+        backgroundColor: palette.surface,
+        side: BorderSide(color: palette.border),
+      ),
+      icon: Icon(icon, color: palette.textPrimary),
+    );
+  }
+}
+
+class _LevelChip extends StatelessWidget {
+  const _LevelChip({
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? color.withValues(alpha: 0.12) : palette.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? color : palette.border,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: selected ? color : palette.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PickerField extends StatelessWidget {
+  const _PickerField({
+    required this.icon,
+    required this.placeholder,
+    this.value,
+    this.caption,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String placeholder;
+  final String? value;
+  final String? caption;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final hasValue = value != null;
+    return Material(
+      color: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: hasValue ? AppColors.primary : palette.border,
+          width: hasValue ? 1.6 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Row(
             children: [
               Icon(
-                verified ? Icons.verified_user : Icons.shield_outlined,
-                color: accent,
-                size: 20,
+                icon,
+                color: hasValue ? AppColors.primary : palette.textSecondary,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 14),
               Expanded(
-                child: Text(
-                  verified
-                      ? 'Alerte médicale vérifiée'
-                      : 'Alerte Citoyenne Immédiate',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value ?? placeholder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: hasValue
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: hasValue
+                            ? palette.textPrimary
+                            : palette.textSecondary,
+                      ),
+                    ),
+                    if (caption != null)
+                      Text(
+                        caption!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Icon(Icons.expand_more_rounded, color: palette.textSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Field extends StatelessWidget {
+  const _Field({
+    required this.controller,
+    required this.hint,
+    required this.icon,
+    required this.enabled,
+    this.keyboardType,
+    this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final IconData icon;
+  final bool enabled;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      keyboardType: keyboardType,
+      onChanged: onChanged,
+      style: TextStyle(fontSize: 16, color: palette.textPrimary),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: palette.textSecondary),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Icon(icon, color: palette.textSecondary),
+        ),
+        filled: true,
+        fillColor: palette.surface,
+        contentPadding: const EdgeInsets.symmetric(vertical: 18),
+        border: border(palette.border),
+        enabledBorder: border(palette.border),
+        disabledBorder: border(palette.border),
+        focusedBorder: border(AppColors.primary, 1.6),
+      ),
+    );
+  }
+}
+
+class _HospitalSheet extends StatefulWidget {
+  const _HospitalSheet({required this.hospitals, required this.selected});
+
+  final List<Hospital> hospitals;
+  final Hospital? selected;
+
+  @override
+  State<_HospitalSheet> createState() => _HospitalSheetState();
+}
+
+class _HospitalSheetState extends State<_HospitalSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final q = _query.trim().toLowerCase();
+    final list = q.isEmpty
+        ? widget.hospitals
+        : widget.hospitals
+              .where(
+                (h) =>
+                    h.name.toLowerCase().contains(q) ||
+                    h.city.toLowerCase().contains(q),
+              )
+              .toList();
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.75,
+      maxChildSize: 0.92,
+      builder: (context, scroll) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Hôpital',
                   style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
                     color: palette.textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (widget.hospitals.length > 6) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    onChanged: (v) => setState(() => _query = v),
+                    decoration: InputDecoration(
+                      hintText: 'Rechercher',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: palette.background,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              controller: scroll,
+              itemCount: list.length + 1,
+              itemBuilder: (context, i) {
+                if (i == list.length) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: palette.border),
+                      ),
+                      leading: const Icon(
+                        Icons.add_location_alt_outlined,
+                        color: AppColors.primary,
+                      ),
+                      title: Text(
+                        'Mon hôpital n’est pas dans la liste',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                      onTap: () => Navigator.of(context).pop(_otherHospital),
+                    ),
+                  );
+                }
+                final h = list[i];
+                final isSelected = widget.selected?.id == h.id;
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 2,
+                  ),
+                  title: Text(
+                    h.name,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    h.city,
+                    style: TextStyle(color: palette.textSecondary),
+                  ),
+                  trailing: isSelected
+                      ? const Icon(
+                          Icons.check_rounded,
+                          color: AppColors.primary,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(context).pop(h),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Hôpital absent de la liste : nom, ville et, si l'on est sur place, la
+/// position GPS (sinon le centre de la ville). Renvoie un [Hospital] sans id.
+class _CustomHospitalSheet extends StatefulWidget {
+  const _CustomHospitalSheet({
+    required this.country,
+    required this.cities,
+    required this.initial,
+    required this.defaultCity,
+  });
+
+  final String country;
+  final List<String> cities;
+  final Hospital? initial;
+  final String defaultCity;
+
+  @override
+  State<_CustomHospitalSheet> createState() => _CustomHospitalSheetState();
+}
+
+class _CustomHospitalSheetState extends State<_CustomHospitalSheet> {
+  late final _nameController = TextEditingController(
+    text: widget.initial?.name ?? '',
+  );
+  late String _city = widget.initial?.city.isNotEmpty == true
+      ? widget.initial!.city
+      : widget.cities.contains(widget.defaultCity)
+      ? widget.defaultCity
+      : (widget.cities.isNotEmpty ? widget.cities.first : widget.defaultCity);
+  bool _onSite = true;
+  bool _locating = false;
+  String? _note;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  bool get _canConfirm =>
+      _nameController.text.trim().length >= 3 && _city.isNotEmpty && !_locating;
+
+  Future<void> _confirm() async {
+    GeoPoint? point;
+    if (_onSite) {
+      setState(() {
+        _locating = true;
+        _note = null;
+      });
+      try {
+        final position = await LocationService.getCurrentPosition().timeout(
+          const Duration(seconds: 10),
+        );
+        if (position != null) {
+          point = GeoPoint(position.latitude, position.longitude);
+        }
+      } catch (_) {
+        // Pas de GPS : centre de la ville ci-dessous.
+      }
+      if (!mounted) return;
+      if (point == null) {
+        setState(() {
+          _locating = false;
+          _onSite = false;
+          _note = 'Position indisponible : le centre de $_city sera utilisé.';
+        });
+        return;
+      }
+    }
+    if (point == null) {
+      final c = AfricaLocations.coordinatesByCity[widget.country]?[_city];
+      point = c == null ? const GeoPoint(0, 0) : GeoPoint(c.$1, c.$2);
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(
+      Hospital(
+        id: '',
+        name: _nameController.text.trim(),
+        address: '',
+        phone: '',
+        city: _city,
+        location: point,
+        country: widget.country,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        0,
+        24,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Votre hôpital',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: palette.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _Field(
+              controller: _nameController,
+              hint: 'Nom de l’hôpital ou de la clinique',
+              icon: Icons.local_hospital_outlined,
+              enabled: !_locating,
+              onChanged: (_) => setState(() {}),
+            ),
+            if (widget.cities.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final city in widget.cities)
+                    ChoiceChip(
+                      label: Text(city),
+                      selected: _city == city,
+                      showCheckmark: false,
+                      selectedColor: AppColors.primary,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: _city == city
+                            ? Colors.white
+                            : palette.textPrimary,
+                      ),
+                      side: BorderSide(
+                        color: _city == city
+                            ? AppColors.primary
+                            : palette.border,
+                      ),
+                      shape: const StadiumBorder(),
+                      onSelected: _locating
+                          ? null
+                          : (_) => setState(() => _city = city),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: _onSite,
+              activeThumbColor: AppColors.primary,
+              onChanged: _locating
+                  ? null
+                  : (v) => setState(() {
+                      _onSite = v;
+                      _note = null;
+                    }),
+              title: Text(
+                'Je suis sur place',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: palette.textPrimary,
+                ),
+              ),
+              subtitle: Text(
+                'Les donneurs auront l’itinéraire exact',
+                style: TextStyle(color: palette.textSecondary),
+              ),
+            ),
+            if (_note != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _note!,
+                  style: const TextStyle(
+                    color: AppColors.warning,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Diffusion directe aux donneurs compatibles',
-            style: TextStyle(color: palette.textSecondary, fontSize: 12),
-          ),
-          Divider(color: palette.border, height: 20),
-          Text(
-            verified
-                ? 'Votre compte soignant est vérifié : cette alerte portera '
-                      'le badge « vérifié ».'
-                : pending
-                ? 'Votre compte soignant est en attente de vérification par '
-                      "l'équipe VitalLink. En attendant, l'alerte est publiée "
-                      'comme alerte citoyenne.'
-                : 'Vous êtes soignant ? La vérification des comptes '
-                      "professionnels est faite par l'équipe VitalLink. Une "
-                      'fois votre compte vérifié, vos alertes porteront le '
-                      'badge « vérifié ».',
-            style: TextStyle(color: palette.textPrimary, fontSize: 12),
-          ),
-        ],
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: FilledButton(
+                onPressed: _canConfirm ? _confirm : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: palette.border,
+                  textStyle: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                child: _locating
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(_note == null ? 'Valider' : 'Valider quand même'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

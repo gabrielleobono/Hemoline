@@ -9,8 +9,9 @@ import '../../../../core/services/launcher_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/theme_mode_provider.dart';
-import '../../../../core/widgets/vital_link_logo.dart';
+import '../../../../core/utils/blood_compatibility.dart';
 import '../../../auth/data/staff_application_repository.dart';
+import '../../../auth/presentation/account_gate.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../data/models/donor_profile.dart';
 import '../../domain/entities/user_profile.dart';
@@ -41,11 +42,8 @@ class ProfileScreen extends ConsumerWidget {
         child: userAsync.when(
           data: (user) => user == null
               ? _NoProfilePrompt(
-                  onCreateProfile: () {
-                    // Un invité doit d'abord vérifier son numéro (OTP).
-                    resetSession();
-                    context.push(AppRoutes.login);
-                  },
+                  onCreateProfile: () =>
+                      requireAccount(context, AccountReason.profile),
                 )
               : _ProfileBody(
                   user: user,
@@ -86,44 +84,69 @@ class _ProfileBody extends ConsumerWidget {
   final int alertsCount;
   final void Function(String feature) onComingSoon;
 
-  /// E-mail du compte Google, ou numéro pour les anciens comptes SMS.
-  static String? _contactOf(UserProfile? user) {
-    if (user == null) return null;
-    if (user.email.isNotEmpty) return user.email;
-    if (user.phone.isNotEmpty) return user.phone;
-    return null;
-  }
-
   Future<void> _openLegal(BuildContext context) async {
     final path = await showModalBottomSheet<String>(
       context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(
-              title: Text(
-                'À propos de VitalLink',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                'Alertes de besoin en sang, donneurs compatibles et '
-                'pharmacies de garde.',
-              ),
+      showDragHandle: true,
+      backgroundColor: context.palette.background,
+      builder: (sheetContext) {
+        final palette = sheetContext.palette;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Icon(
+                    Icons.water_drop_rounded,
+                    color: Colors.white,
+                    size: 32,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Hemoline',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: palette.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Le sang qu’il faut, au bon moment.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, color: palette.textSecondary),
+                ),
+                const SizedBox(height: 24),
+                _Group(
+                  children: [
+                    _Row(
+                      icon: Icons.description_outlined,
+                      label: 'Conditions d’utilisation',
+                      onTap: () => Navigator.of(sheetContext).pop('conditions'),
+                    ),
+                    _Row(
+                      icon: Icons.privacy_tip_outlined,
+                      label: 'Confidentialité',
+                      onTap: () =>
+                          Navigator.of(sheetContext).pop('confidentialite'),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            ListTile(
-              leading: const Icon(Icons.description_outlined),
-              title: const Text("Conditions d'utilisation"),
-              onTap: () => Navigator.of(sheetContext).pop('conditions'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.privacy_tip_outlined),
-              title: const Text('Politique de confidentialité'),
-              onTap: () => Navigator.of(sheetContext).pop('confidentialite'),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
     if (path == null || !context.mounted) return;
     final url = VitalLinkApi.sitePage(path);
@@ -157,6 +180,90 @@ class _ProfileBody extends ConsumerWidget {
     }
   }
 
+  Future<void> _editBloodGroup(BuildContext context, WidgetRef ref) async {
+    final current = BloodCompatibility.fromLabel(donor?.bloodGroup ?? '');
+    final selected = await showModalBottomSheet<BloodGroup>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: context.palette.background,
+      builder: (sheetContext) {
+        final palette = sheetContext.palette;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mon groupe',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: palette.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                GridView.count(
+                  crossAxisCount: 4,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.15,
+                  children: [
+                    for (final group in BloodGroup.values)
+                      Material(
+                        color: group == current
+                            ? AppColors.primary
+                            : palette.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          side: BorderSide(
+                            color: group == current
+                                ? AppColors.primary
+                                : palette.border,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => Navigator.of(sheetContext).pop(group),
+                          child: Center(
+                            child: Text(
+                              group.label,
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: group == current
+                                    ? Colors.white
+                                    : palette.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (selected == null || !context.mounted) return;
+    try {
+      await ref
+          .read(donorAvailabilityControllerProvider)
+          .setBloodGroup(selected.label);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible de mettre à jour le groupe.')),
+      );
+    }
+  }
+
   Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -186,7 +293,7 @@ class _ProfileBody extends ConsumerWidget {
       final deleted = await ref.read(authControllerProvider).deleteAccount();
       if (!deleted) return; // reconnexion Google annulée : rien n'est supprimé
       resetSession();
-      if (context.mounted) context.go(AppRoutes.login);
+      if (context.mounted) context.go(AppRoutes.home);
     } on FirebaseAuthException catch (error) {
       if (!context.mounted) return;
       final message = switch (error.code) {
@@ -213,6 +320,9 @@ class _ProfileBody extends ConsumerWidget {
     final palette = context.palette;
     final isAvailable = donor?.available ?? false;
     final donationsCount = donor?.lastDonationAt != null ? 1 : 0;
+    final bloodGroup = donor != null && donor!.bloodGroup.isNotEmpty
+        ? donor!.bloodGroup
+        : null;
 
     final themeMode = ref.watch(themeModeProvider);
     final isDark =
@@ -220,30 +330,42 @@ class _ProfileBody extends ConsumerWidget {
         (themeMode == ThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.dark);
 
+    void setAvailable(bool value) => ref
+        .read(donorAvailabilityControllerProvider)
+        .setAvailable(value)
+        .catchError((_) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Pas de connexion. Réessayez.')),
+          );
+        });
+
+    final location = [
+      user?.city,
+      user?.country,
+    ].where((s) => s != null && s.isNotEmpty).join(', ');
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
       children: [
-        // En-tête avec le logo officiel VitalLink et le bouton de thème
         Row(
           children: [
-            const VitalLinkLogo(size: 38),
-            const SizedBox(width: 12),
             Text(
-              'Mon Profil',
+              'Profil',
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 32,
                 fontWeight: FontWeight.w800,
+                letterSpacing: -1,
                 color: palette.textPrimary,
               ),
             ),
             const Spacer(),
-            IconButton(
-              tooltip: isDark
-                  ? 'Passer en mode clair'
-                  : 'Passer en mode sombre',
+            IconButton.filledTonal(
+              tooltip: isDark ? 'Mode clair' : 'Mode sombre',
+              style: IconButton.styleFrom(backgroundColor: palette.surface),
               icon: Icon(
                 isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                color: palette.textSecondary,
+                color: palette.textPrimary,
               ),
               onPressed: () => ref
                   .read(themeModeProvider.notifier)
@@ -251,318 +373,157 @@ class _ProfileBody extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        if (staffApplication != null) ...[
-          _Card(
-            child: Row(
-              children: [
-                Icon(
-                  staffApplication!.status == 'approved'
-                      ? Icons.verified_outlined
-                      : staffApplication!.status == 'rejected'
-                      ? Icons.error_outline
-                      : Icons.hourglass_top_outlined,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    staffApplication!.status == 'approved'
-                        ? 'Compte soignant vérifié'
-                        : staffApplication!.status == 'rejected'
-                        ? 'Dossier soignant à corriger'
-                        : 'Dossier soignant en cours de vérification',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: palette.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (staffApplication == null && user?.role == 'citizen') ...[
-          _Card(
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.medical_services_outlined),
-              title: const Text('Vous êtes personnel soignant ?'),
-              subtitle: const Text(
-                'Soumettez votre matricule et un justificatif.',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(AppRoutes.staffApplication),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        _Card(
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: palette.border,
-                child: Icon(
-                  Icons.person,
-                  color: palette.textSecondary,
-                  size: 28,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user?.displayName ?? 'Utilisateur VitalLink',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: palette.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        if (_contactOf(user) case final contact?)
-                          Text(
-                            contact,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: palette.textSecondary,
-                            ),
-                          ),
-                        if (user?.verified ?? false) ...[
-                          const SizedBox(width: 6),
-                          const _VerifiedBadge(),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on,
-                          size: 14,
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          [
-                            user?.city,
-                            user?.country,
-                          ].where((s) => s != null && s.isNotEmpty).join(', '),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        _Card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Engagement Donneur',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: palette.textPrimary,
-                      ),
-                    ),
-                  ),
-                  Switch(
-                    value: isAvailable,
-                    activeThumbColor: AppColors.success,
-                    onChanged: (value) => ref
-                        .read(donorAvailabilityControllerProvider)
-                        .setAvailable(value)
-                        .catchError((_) {
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                "Impossible de mettre à jour : vérifiez votre connexion.",
-                              ),
-                            ),
-                          );
-                        }),
-                  ),
-                ],
-              ),
-              Text(
-                isAvailable
-                    ? "Disponible pour les urgences vitales à ${user?.city ?? 'proximité'}"
-                    : 'Activez pour être notifié des urgences compatibles',
-                style: TextStyle(fontSize: 12, color: palette.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.softBlue,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.water_drop,
-                            size: 12,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            donor != null && donor!.bloodGroup.isNotEmpty
-                                ? 'Groupe ${donor!.bloodGroup}'
-                                : 'Groupe non renseigné',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            donor?.eligibilityLabel ?? 'Éligible au don',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.success,
-                            ),
-                          ),
-                          Text(
-                            donor?.lastDonationLabel ?? 'Aucun don enregistré',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: palette.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 24),
+        // Identité
         Row(
           children: [
+            _Avatar(name: user?.displayName ?? ''),
+            const SizedBox(width: 16),
             Expanded(
-              child: _StatCard(
-                value: '$donationsCount',
-                label: 'Dons effectués',
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatCard(
-                value: '$alertsCount',
-                label: 'Alertes publiées',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          user?.displayName ?? 'Utilisateur Hemoline',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                            color: palette.textPrimary,
+                          ),
+                        ),
+                      ),
+                      if (user?.verified ?? false) ...[
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.verified_rounded,
+                          size: 20,
+                          color: AppColors.info,
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (location.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      location,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
         ),
+        const SizedBox(height: 24),
+        // Carte donneur : groupe sanguin + disponibilité, en un coup d'œil.
+        _DonorCard(
+          bloodGroup: bloodGroup,
+          available: isAvailable,
+          status: isAvailable
+              ? (donor?.eligibilityLabel ?? 'Éligible maintenant')
+              : 'Alertes en pause',
+          onEditGroup: () => _editBloodGroup(context, ref),
+          onToggle: setAvailable,
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: _Stat(
+                value: '$donationsCount',
+                label: 'Dons',
+                icon: Icons.favorite_rounded,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _Stat(
+                value: '$alertsCount',
+                label: 'Alertes',
+                icon: Icons.campaign_rounded,
+              ),
+            ),
+          ],
+        ),
+        if (staffApplication != null) ...[
+          const SizedBox(height: 16),
+          _StaffStatus(status: staffApplication!.status),
+        ],
+        const SizedBox(height: 28),
+        _Group(
+          children: [
+            _Row(
+              icon: Icons.campaign_outlined,
+              label: 'Mes alertes',
+              badge: alertsCount > 0 ? '$alertsCount' : null,
+              onTap: () => context.push(AppRoutes.myAlerts),
+            ),
+            if (donor != null)
+              _Row(
+                icon: Icons.water_drop_outlined,
+                label: 'J’ai donné du sang',
+                onTap: () => _recordDonation(context, ref),
+              ),
+            _Row(
+              icon: Icons.menu_book_outlined,
+              label: 'Guide du donneur',
+              onTap: () => context.push(AppRoutes.donorGuide),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _Group(
+          children: [
+            _Row(
+              icon: Icons.location_on_outlined,
+              label: 'Ma ville',
+              value: user?.city,
+              onTap: () => context.push(AppRoutes.editLocation),
+            ),
+            if (staffApplication == null && user?.role == 'citizen')
+              _Row(
+                icon: Icons.medical_services_outlined,
+                label: 'Je suis soignant',
+                onTap: () => context.push(AppRoutes.staffApplication),
+              ),
+            _Row(
+              icon: Icons.info_outline_rounded,
+              label: 'À propos',
+              onTap: () => _openLegal(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _Group(
+          children: [
+            _Row(
+              icon: Icons.logout_rounded,
+              label: 'Se déconnecter',
+              color: AppColors.primary,
+              showChevron: false,
+              onTap: () async {
+                await ref.read(authControllerProvider).signOut();
+                resetSession();
+                if (context.mounted) context.go(AppRoutes.home);
+              },
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
-        _Card(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              _ProfileListTile(
-                icon: Icons.menu_book_outlined,
-                label: 'Guide du donneur',
-                onTap: () => context.push(AppRoutes.donorGuide),
-              ),
-              Divider(height: 1, color: palette.border),
-              _ProfileListTile(
-                icon: Icons.calendar_today_outlined,
-                label: 'Mes alertes et engagements',
-                trailing: alertsCount > 0 ? '$alertsCount en cours' : null,
-                onTap: () => context.push(AppRoutes.myAlerts),
-              ),
-              Divider(height: 1, color: palette.border),
-              if (donor != null)
-                _ProfileListTile(
-                  icon: Icons.water_drop_outlined,
-                  label: "J'ai donné du sang",
-                  onTap: () => _recordDonation(context, ref),
-                ),
-              if (donor != null) Divider(height: 1, color: palette.border),
-              _ProfileListTile(
-                icon: Icons.location_on_outlined,
-                label: 'Modifier ma localisation',
-                onTap: () => context.push(AppRoutes.editLocation),
-              ),
-              Divider(height: 1, color: palette.border),
-              _ProfileListTile(
-                icon: isDark
-                    ? Icons.light_mode_outlined
-                    : Icons.dark_mode_outlined,
-                label: isDark ? 'Mode clair' : 'Mode sombre',
-                onTap: () => ref
-                    .read(themeModeProvider.notifier)
-                    .setMode(isDark ? ThemeMode.light : ThemeMode.dark),
-              ),
-              Divider(height: 1, color: palette.border),
-              _ProfileListTile(
-                icon: Icons.info_outline,
-                label: 'À propos & Conditions',
-                onTap: () => _openLegal(context),
-              ),
-              Divider(height: 1, color: palette.border),
-              _ProfileListTile(
-                icon: Icons.delete_forever_outlined,
-                label: 'Supprimer mon compte',
-                labelColor: AppColors.primary,
-                iconColor: AppColors.primary,
-                onTap: () => _deleteAccount(context, ref),
-              ),
-              Divider(height: 1, color: palette.border),
-              _ProfileListTile(
-                icon: Icons.logout,
-                label: 'Se déconnecter',
-                labelColor: AppColors.primary,
-                iconColor: AppColors.primary,
-                onTap: () async {
-                  await ref.read(authControllerProvider).signOut();
-                  resetSession();
-                  if (context.mounted) context.go(AppRoutes.login);
-                },
-              ),
-            ],
+        Center(
+          child: TextButton(
+            onPressed: () => _deleteAccount(context, ref),
+            style: TextButton.styleFrom(foregroundColor: palette.textSecondary),
+            child: const Text('Supprimer mon compte'),
           ),
         ),
       ],
@@ -578,46 +539,355 @@ class _NoProfilePrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.person_outline, size: 48, color: palette.textSecondary),
-            const SizedBox(height: 12),
-            Text(
-              'Vous naviguez en mode invité',
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Profil',
+            style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1,
+              color: palette.textPrimary,
+            ),
+          ),
+          const Spacer(),
+          Center(
+            child: Container(
+              width: 112,
+              height: 112,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.volunteer_activism_rounded,
+                size: 52,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 28),
+          Center(
+            child: Text(
+              'Devenez donneur',
               style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
                 color: palette.textPrimary,
               ),
-              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 6),
-            Text(
-              "Créez votre profil pour gérer votre engagement donneur et suivre vos dons.",
-              style: TextStyle(fontSize: 13, color: palette.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              'Recevez les alertes de votre groupe sanguin.',
               textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.4,
+                color: palette.textSecondary,
+              ),
             ),
-            const SizedBox(height: 16),
-            ElevatedButton(
+          ),
+          const Spacer(flex: 2),
+          SizedBox(
+            width: double.infinity,
+            height: 58,
+            child: FilledButton(
               onPressed: onCreateProfile,
-              style: ElevatedButton.styleFrom(
+              style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
-                ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                elevation: 0,
+                textStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              child: const Text('Créer mon profil'),
+              child: const Text('Se connecter'),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.name});
+
+  final String name;
+
+  String get _initials {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    final first = parts.first[0];
+    final last = parts.length > 1 ? parts.last[0] : '';
+    return (first + last).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 68,
+      height: 68,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF87171), AppColors.primaryDark],
+        ),
+      ),
+      child: Text(
+        _initials,
+        style: const TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
+class _DonorCard extends StatelessWidget {
+  const _DonorCard({
+    required this.bloodGroup,
+    required this.available,
+    required this.status,
+    required this.onEditGroup,
+    required this.onToggle,
+  });
+
+  final String? bloodGroup;
+  final bool available;
+  final String status;
+  final VoidCallback onEditGroup;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: available
+              ? const [Color(0xFFEF4444), AppColors.primaryDark]
+              : const [Color(0xFF64748B), Color(0xFF334155)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (available ? AppColors.primary : const Color(0xFF334155))
+                .withValues(alpha: 0.28),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 20, 14, 20),
+          child: Row(
+            children: [
+              InkWell(
+                onTap: onEditGroup,
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: bloodGroup != null
+                      ? Text(
+                          bloodGroup!,
+                          style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -1,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.add_rounded,
+                          size: 34,
+                          color: Colors.white,
+                        ),
+                ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      bloodGroup != null ? 'Donneur' : 'Mon groupe',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      status,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: available,
+                onChanged: onToggle,
+                activeThumbColor: AppColors.primary,
+                activeTrackColor: Colors.white,
+                inactiveThumbColor: Colors.white,
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.25),
+                trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label, required this.icon});
+
+  final String value;
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: palette.textPrimary,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 15, color: palette.textSecondary),
+            ),
+          ),
+          Icon(icon, size: 20, color: AppColors.primary.withValues(alpha: 0.7)),
+        ],
+      ),
+    );
+  }
+}
+
+class _StaffStatus extends StatelessWidget {
+  const _StaffStatus({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, label, color) = switch (status) {
+      'approved' => (
+        Icons.verified_rounded,
+        'Soignant vérifié',
+        AppColors.success,
+      ),
+      'rejected' => (
+        Icons.error_outline_rounded,
+        'Dossier soignant à corriger',
+        AppColors.primary,
+      ),
+      _ => (
+        Icons.hourglass_top_rounded,
+        'Dossier soignant en vérification',
+        AppColors.warning,
+      ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) Divider(height: 1, indent: 58, color: palette.border),
+              children[i],
+            ],
           ],
         ),
       ),
@@ -625,141 +895,77 @@ class _NoProfilePrompt extends StatelessWidget {
   }
 }
 
-class _VerifiedBadge extends StatelessWidget {
-  const _VerifiedBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppColors.tealLight,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: const [
-          Icon(Icons.check_circle, size: 11, color: AppColors.success),
-          SizedBox(width: 3),
-          Text(
-            'Vérifié',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: AppColors.success,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child, this.padding = const EdgeInsets.all(14)});
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: palette.border),
-      ),
-      child: Material(color: Colors.transparent, child: child),
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return _Card(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: palette.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(fontSize: 12, color: palette.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProfileListTile extends StatelessWidget {
-  const _ProfileListTile({
+class _Row extends StatelessWidget {
+  const _Row({
     required this.icon,
     required this.label,
     required this.onTap,
-    this.trailing,
-    this.labelColor,
-    this.iconColor,
+    this.value,
+    this.badge,
+    this.color,
+    this.showChevron = true,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final String? trailing;
-  final Color? labelColor;
-  final Color? iconColor;
+  final String? value;
+  final String? badge;
+  final Color? color;
+  final bool showChevron;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return ListTile(
+    return InkWell(
       onTap: onTap,
-      leading: CircleAvatar(
-        radius: 18,
-        backgroundColor: AppColors.softBlue,
-        child: Icon(icon, size: 18, color: iconColor ?? AppColors.info),
-      ),
-      title: Text(
-        label,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: labelColor ?? palette.textPrimary,
-        ),
-      ),
-      trailing: trailing != null
-          ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.softBlue,
-                borderRadius: BorderRadius.circular(10),
-              ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: color ?? palette.textPrimary),
+            const SizedBox(width: 18),
+            Expanded(
               child: Text(
-                trailing!,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.info,
+                label,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: color ?? palette.textPrimary,
                 ),
               ),
-            )
-          : Icon(Icons.chevron_right, color: palette.textSecondary),
+            ),
+            if (value != null)
+              Text(
+                value!,
+                style: TextStyle(fontSize: 15, color: palette.textSecondary),
+              ),
+            if (badge != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  badge!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            if (showChevron) ...[
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: palette.textSecondary.withValues(alpha: 0.6),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

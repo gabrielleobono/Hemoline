@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Connexion Internet (service IA open source, Firestore, Cloud) -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
@@ -12,10 +13,17 @@
     <!-- Notifications push des alertes sang (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
+    <!-- La position n'est utilisée qu'au premier plan : on retire le service et les
+         permissions de premier plan ajoutés par le plugin de géolocalisation, pour
+         ne pas avoir à les déclarer dans la Play Console. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove"/>
+
     <application
-        android:label="VitalLink"
+        android:label="Hemoline"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <service android:name="com.baseflow.geolocator.GeolocatorLocationService" tools:node="remove"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

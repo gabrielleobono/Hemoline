@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Palette de couleurs VitalLink unifiée (Figma & modules métier).
+/// Palette de couleurs Hemoline unifiée (Figma & modules métier).
 abstract final class AppColors {
   // --- Couleurs de base & Figma (Module 1 / Socle) ---
   static const Color primary = Color(0xFFDC2626);

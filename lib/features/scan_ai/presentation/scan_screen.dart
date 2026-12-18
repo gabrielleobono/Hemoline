@@ -215,10 +215,10 @@ class ScanScreen extends ConsumerWidget {
                     : Container(
                         width: 64,
                         height: 64,
-                        color: const Color(0xFFE2E8F0),
-                        child: const Icon(
+                        color: palette.border,
+                        child: Icon(
                           Icons.receipt_long,
-                          color: Color(0xFF64748B),
+                          color: palette.textSecondary,
                           size: 32,
                         ),
                       ),
@@ -290,7 +290,7 @@ class ScanScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: _inset(palette, const Color(0xFFEFF6FF)),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 padding: const EdgeInsets.symmetric(
@@ -302,10 +302,10 @@ class ScanScreen extends ConsumerWidget {
                   initialValue: name,
                   onChanged: (value) =>
                       controller.updateMedicineName(index, value),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
+                    color: palette.textPrimary,
                   ),
                   decoration: InputDecoration(
                     labelText: 'Médicament ${index + 1}',
@@ -340,17 +340,17 @@ class ScanScreen extends ConsumerWidget {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: _inset(palette, const Color(0xFFF1F5F9)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Dosage',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF64748B),
+                          color: palette.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -361,10 +361,10 @@ class ScanScreen extends ConsumerWidget {
                                   medicine.dosage ?? 'Dosage non précisé',
                             )
                             .join('\n'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                          color: palette.textPrimary,
                         ),
                       ),
                     ],
@@ -376,17 +376,17 @@ class ScanScreen extends ConsumerWidget {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: _inset(palette, const Color(0xFFF1F5F9)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Conditionnement',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF64748B),
+                          color: palette.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -396,10 +396,10 @@ class ScanScreen extends ConsumerWidget {
                               (medicine) => medicine.packaging ?? 'Non précisé',
                             )
                             .join('\n'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                          color: palette.textPrimary,
                         ),
                       ),
                     ],
@@ -412,7 +412,7 @@ class ScanScreen extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
+              color: _inset(palette, const Color(0xFFF1F5F9)),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
@@ -425,7 +425,7 @@ class ScanScreen extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF0F172A),
+                      color: palette.textPrimary,
                     ),
                   ),
                 ),
@@ -452,31 +452,36 @@ class ScanScreen extends ConsumerWidget {
     required String label,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEFF6FF),
+    return Builder(
+      builder: (context) {
+        final palette = context.palette;
+        return InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 18, color: iconColor),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF0F172A),
-              ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: _inset(palette, const Color(0xFFEFF6FF)),
+              borderRadius: BorderRadius.circular(12),
             ),
-          ],
-        ),
-      ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: iconColor),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -564,3 +569,8 @@ class ScanScreen extends ConsumerWidget {
     );
   }
 }
+
+/// Fond des blocs intérieurs : pastel en clair, fond sombre en mode sombre
+/// (sinon le texte du thème, clair, devient illisible sur le pastel).
+Color _inset(AppPalette palette, Color light) =>
+    palette.surface == AppPalette.dark.surface ? palette.background : light;

@@ -1,20 +1,22 @@
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-/// Jeton fourni à chaque requête vers l'API VitalLink.
+/// Jeton fourni à chaque requête vers l'API Hemoline.
 typedef TokenProvider = Future<String?> Function();
 
-/// API mobile du back-office VitalLink (proxy des modèles IA).
+/// API mobile du back-office Hemoline (proxy des modèles IA).
 ///
 /// L'app n'embarque aucune clé de service : chaque appel porte le jeton
 /// d'identité Firebase de l'utilisateur et un jeton App Check, vérifiés par le
 /// serveur qui, lui seul, détient les clés des modèles.
 ///
+/// Par défaut, l'app vise le back-end de production. Pour viser un autre
+/// serveur (local, préproduction) :
 /// `--dart-define=VITALLINK_API_URL=https://admin.example/api/v1`
 abstract final class VitalLinkApi {
   static const baseUrl = String.fromEnvironment(
     'VITALLINK_API_URL',
-    defaultValue: '',
+    defaultValue: 'https://vitallink-169-58-213-192.sslip.io/api/v1',
   );
 
   /// URL complète d'une route, ou chaîne vide si l'API n'est pas configurée.

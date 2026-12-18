@@ -30,6 +30,9 @@ class BloodAlert {
     required this.alertBadgeVariant,
     required this.bloodGroupTagLabel,
     required this.ctaSubtitleText,
+    this.location,
+    this.contactPhone = '',
+    this.hospitalCustom = false,
   });
 
   final String id;
@@ -53,6 +56,16 @@ class BloodAlert {
   final String bloodGroupTagLabel;
   final String ctaSubtitleText;
 
+  /// Position de l'hôpital (reprise de la fiche, ou saisie à la création
+  /// quand l'hôpital n'est pas référencé). `null` si absente.
+  final GeoPoint? location;
+
+  /// Numéro à appeler pour cette alerte.
+  final String contactPhone;
+
+  /// Hôpital saisi à la main : il n'existe pas dans `hospitals/`.
+  final bool hospitalCustom;
+
   factory BloodAlert.fromFirestore(String id, Map<String, dynamic> data) {
     return BloodAlert(
       id: id,
@@ -73,11 +86,24 @@ class BloodAlert {
       district: data['district'] as String? ?? '',
       distanceKm: (data['distanceKm'] as num?)?.toDouble() ?? 0,
       alertBadgeLabel: data['alertBadgeLabel'] as String? ?? '',
-      alertBadgeVariant: data['alertBadgeVariant'] as String? ?? 'verified',
+      alertBadgeVariant: data['alertBadgeVariant'] as String? ?? 'citizen',
       bloodGroupTagLabel: data['bloodGroupTagLabel'] as String? ?? '',
       ctaSubtitleText: data['ctaSubtitleText'] as String? ?? '',
+      location: _validPoint(data['location']),
+      contactPhone: data['contactPhone'] as String? ?? '',
+      hospitalCustom: data['hospitalCustom'] == true,
     );
   }
+
+  static GeoPoint? _validPoint(Object? value) {
+    if (value is! GeoPoint) return null;
+    if (value.latitude == 0 && value.longitude == 0) return null;
+    return value;
+  }
+
+  /// Code court à donner à l'accueil de l'hôpital ("#3FA9C2").
+  String get shortCode =>
+      (id.length > 6 ? id.substring(0, 6) : id).toUpperCase();
 
   /// Texte relatif court ("Il y a 12 min", "Il y a 1h").
   String get relativeCreatedAt {

@@ -8,9 +8,8 @@ import '../providers/blood_alert_notification_watcher.dart';
 import '../providers/push_registration_provider.dart';
 
 /// Coquille de navigation principale (Accueil / Urgences / Pharmacies /
-/// Profil), reprise de la bottom nav des maquettes Figma : icône simple
-/// quand l'onglet est inactif, badge rouge arrondi (squircle) autour de
-/// l'icône blanche quand il est actif.
+/// Profil). Le bouton retour d'Android ramène d'abord à l'Accueil, et ne
+/// quitte l'app que depuis l'Accueil.
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.navigationShell});
 
@@ -24,76 +23,76 @@ class HomeShell extends ConsumerWidget {
     // Inscrit l'appareil aux push FCM une fois le profil disponible.
     ref.watch(pushRegistrationProvider);
     final palette = context.palette;
-    return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.surface,
-          border: Border(top: BorderSide(color: palette.border)),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: navigationShell.currentIndex,
-          onTap: (index) => navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
+    final index = navigationShell.currentIndex;
+    return PopScope(
+      canPop: index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) navigationShell.goBranch(0);
+      },
+      child: Scaffold(
+        body: navigationShell,
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: palette.border.withValues(alpha: 0.6)),
+            ),
           ),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: palette.surface,
-          elevation: 0,
-          selectedItemColor: AppColors.primary,
-          unselectedItemColor: palette.navInactive,
-          selectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 12,
+          child: NavigationBarTheme(
+            data: NavigationBarThemeData(
+              backgroundColor: palette.surface,
+              surfaceTintColor: Colors.transparent,
+              indicatorColor: AppColors.primary.withValues(alpha: 0.12),
+              height: 70,
+              labelTextStyle: WidgetStateProperty.resolveWith(
+                (states) => TextStyle(
+                  fontSize: 12,
+                  fontWeight: states.contains(WidgetState.selected)
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                  color: states.contains(WidgetState.selected)
+                      ? AppColors.primary
+                      : palette.navInactive,
+                ),
+              ),
+              iconTheme: WidgetStateProperty.resolveWith(
+                (states) => IconThemeData(
+                  size: 24,
+                  color: states.contains(WidgetState.selected)
+                      ? AppColors.primary
+                      : palette.navInactive,
+                ),
+              ),
+            ),
+            child: NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: (i) =>
+                  navigationShell.goBranch(i, initialLocation: i == index),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Accueil',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.water_drop_outlined),
+                  selectedIcon: Icon(Icons.water_drop_rounded),
+                  label: 'Urgences',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.local_pharmacy_outlined),
+                  selectedIcon: Icon(Icons.local_pharmacy_rounded),
+                  label: 'Pharmacies',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: 'Profil',
+                ),
+              ],
+            ),
           ),
-          unselectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w500,
-            fontSize: 12,
-          ),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: _NavChipIcon(icon: Icons.home_rounded),
-              label: 'Accueil',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.bolt_outlined),
-              activeIcon: _NavChipIcon(icon: Icons.bolt_rounded),
-              label: 'Urgences',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.local_pharmacy_outlined),
-              activeIcon: _NavChipIcon(icon: Icons.local_pharmacy_rounded),
-              label: 'Pharmacies',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: _NavChipIcon(icon: Icons.person_rounded),
-              label: 'Profil',
-            ),
-          ],
         ),
       ),
-    );
-  }
-}
-
-/// Badge rouge arrondi (squircle) affiché derrière l'icône de l'onglet actif.
-class _NavChipIcon extends StatelessWidget {
-  const _NavChipIcon({required this.icon});
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(icon, color: Colors.white, size: 18),
     );
   }
 }

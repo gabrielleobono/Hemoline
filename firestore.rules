@@ -189,8 +189,31 @@ service cloud.firestore {
 
         allow get: if isOwner(donorUid) || isAlertCreator();
         allow list: if isAlertCreator();
-        allow create, update: if isOwner(donorUid) || isAlertCreator();
+        // Seul le donneur s'engage (il ne peut pas répondre à sa propre
+        // alerte) ; ensuite, l'un comme l'autre met à jour le statut ("Don
+        // reçu", "Je ne peux plus venir") et l'aperçu de la conversation.
+        allow create: if isOwner(donorUid) && !isAlertCreator() &&
+            request.resource.data.status == 'coming';
+        allow update: if (isOwner(donorUid) || isAlertCreator()) &&
+            request.resource.data.status in ['coming', 'donated', 'cancelled'];
         allow delete: if false;
+
+        // --- messages/{id} : conversation privée entre l'auteur de l'alerte
+        // et ce donneur. Ni modifiable ni supprimable ; l'expéditeur est
+        // toujours le compte connecté et l'heure est celle du serveur. Le
+        // drapeau `notified` est posé par le back-office (Admin SDK). ---
+        match /messages/{messageId} {
+          allow read: if isOwner(donorUid) || isAlertCreator();
+          allow create: if (isOwner(donorUid) || isAlertCreator()) &&
+              exists(/databases/$(database)/documents/bloodAlerts/$(id)/responses/$(donorUid)) &&
+              request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt']) &&
+              request.resource.data.senderId == request.auth.uid &&
+              request.resource.data.text is string &&
+              request.resource.data.text.size() > 0 &&
+              request.resource.data.text.size() <= 1000 &&
+              request.resource.data.createdAt == request.time;
+          allow update, delete: if false;
+        }
       }
     }
   }

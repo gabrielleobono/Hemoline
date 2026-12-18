@@ -6,11 +6,14 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/router/app_router.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/hemo_ui.dart';
+import '../../../profile/presentation/providers/profile_providers.dart';
 import '../../data/staff_application_repository.dart';
 import '../providers/auth_providers.dart';
 
+/// "Je suis soignant" : dossier de vérification (mêmes champs qu'à la
+/// création du profil). Le badge vérifié est attribué depuis le back-office.
 class StaffApplicationScreen extends ConsumerStatefulWidget {
   const StaffApplicationScreen({super.key});
 
@@ -30,6 +33,12 @@ class _StaffApplicationScreenState
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _name.text = ref.read(userProfileProvider).asData?.value?.displayName ?? '';
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _facility.dispose();
@@ -37,6 +46,13 @@ class _StaffApplicationScreenState
     _matricule.dispose();
     super.dispose();
   }
+
+  bool get _complete =>
+      _name.text.trim().isNotEmpty &&
+      _facility.text.trim().isNotEmpty &&
+      _profession.text.trim().isNotEmpty &&
+      _matricule.text.trim().isNotEmpty &&
+      _document != null;
 
   Future<void> _pickDocument() async {
     final image = await ImagePicker().pickImage(
@@ -49,16 +65,7 @@ class _StaffApplicationScreenState
   }
 
   Future<void> _submit() async {
-    if (_name.text.trim().isEmpty ||
-        _facility.text.trim().isEmpty ||
-        _profession.text.trim().isEmpty ||
-        _matricule.text.trim().isEmpty ||
-        _document == null) {
-      setState(
-        () => _error = 'Remplissez tous les champs et ajoutez le justificatif.',
-      );
-      return;
-    }
+    if (!_complete) return;
     final user = ref.read(authRepositoryProvider).currentUser;
     if (user == null) return;
 
@@ -78,138 +85,106 @@ class _StaffApplicationScreenState
       if (!mounted) return;
       context.go(AppRoutes.home);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Votre dossier est envoyé. Il sera vérifié par notre équipe.',
-          ),
-        ),
+        const SnackBar(content: Text('Dossier envoyé. Nous le vérifions.')),
       );
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = 'Impossible d’envoyer le dossier. Vérifiez votre connexion.';
+        _error = 'Envoi impossible. Vérifiez votre connexion.';
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Scaffold(
-      backgroundColor: palette.background,
-      appBar: AppBar(
-        title: const Text('Vérification soignante'),
-        backgroundColor: palette.background,
-        foregroundColor: palette.textPrimary,
-        elevation: 0,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    void refresh(String _) => setState(() {});
+    return HemoPage(
+      title: 'Je suis soignant',
+      subtitle: 'Obtenez le badge vérifié sur vos alertes.',
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'Créer un compte professionnel',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              color: palette.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Votre matricule et votre justificatif servent uniquement à vérifier votre qualité de personnel soignant. Le badge vérifié sera attribué par l’équipe.',
-            style: TextStyle(color: palette.textSecondary, height: 1.4),
-          ),
-          const SizedBox(height: 22),
-          _field('Nom complet', _name, 'Ex. Dr Jean-Paul Kamga'),
-          _field(
-            'Établissement de santé',
-            _facility,
-            'Hôpital ou banque de sang',
-          ),
-          _field('Fonction', _profession, 'Médecin, infirmier, technicien…'),
-          _field(
-            'Matricule professionnel',
-            _matricule,
-            'Votre identifiant officiel',
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _submitting ? null : _pickDocument,
-            icon: const Icon(Icons.upload_file_outlined),
-            label: Text(
-              _document == null
-                  ? 'Ajouter le justificatif en photo'
-                  : 'Justificatif sélectionné',
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              side: BorderSide(color: palette.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-          if (_document != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Le document sera conservé dans un espace privé.',
-              style: TextStyle(fontSize: 12, color: palette.textSecondary),
-            ),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 14),
-            Text(_error!, style: const TextStyle(color: AppColors.primary)),
-          ],
-          const SizedBox(height: 22),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _submitting ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: _submitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Envoyer mon dossier'),
-            ),
+          if (_error != null) HemoError(_error!),
+          HemoButton(
+            label: 'Envoyer mon dossier',
+            loading: _submitting,
+            onPressed: _complete ? _submit : null,
           ),
         ],
       ),
-    );
-  }
-
-  Widget _field(String label, TextEditingController controller, String hint) {
-    final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: TextField(
-        controller: controller,
-        textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          filled: true,
-          fillColor: palette.surface,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: palette.border),
-          ),
+      children: [
+        HemoField(
+          controller: _name,
+          hint: 'Nom complet',
+          icon: Icons.person_outline_rounded,
+          capitalization: TextCapitalization.words,
+          action: TextInputAction.next,
+          enabled: !_submitting,
+          onChanged: refresh,
         ),
-      ),
+        const SizedBox(height: 12),
+        HemoField(
+          controller: _facility,
+          hint: 'Établissement',
+          icon: Icons.local_hospital_outlined,
+          capitalization: TextCapitalization.words,
+          action: TextInputAction.next,
+          enabled: !_submitting,
+          onChanged: refresh,
+        ),
+        const SizedBox(height: 12),
+        HemoField(
+          controller: _profession,
+          hint: 'Fonction',
+          icon: Icons.badge_outlined,
+          capitalization: TextCapitalization.sentences,
+          action: TextInputAction.next,
+          enabled: !_submitting,
+          onChanged: refresh,
+        ),
+        const SizedBox(height: 12),
+        HemoField(
+          controller: _matricule,
+          hint: 'Matricule',
+          icon: Icons.tag_rounded,
+          action: TextInputAction.done,
+          enabled: !_submitting,
+          onChanged: refresh,
+        ),
+        const SizedBox(height: 20),
+        HemoChoiceCard(
+          icon: _document == null
+              ? Icons.add_a_photo_outlined
+              : Icons.task_alt_rounded,
+          title: _document == null ? 'Justificatif' : 'Justificatif ajouté',
+          caption: _document == null
+              ? 'Photo de carte ou d’attestation'
+              : 'Toucher pour changer',
+          selected: _document != null,
+          onTap: _submitting ? null : _pickDocument,
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Icon(
+              Icons.lock_outline_rounded,
+              size: 16,
+              color: context.palette.textSecondary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Visible uniquement par l’équipe Hemoline.',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: context.palette.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -18,6 +18,9 @@ abstract class ProfileRepository {
   /// Enregistre la date du dernier don (règle des 90 jours entre deux dons).
   Future<void> setLastDonation(String uid, DateTime date);
 
+  /// Ajoute, modifie ou efface le groupe sanguin déclaré dans `donors/{uid}`.
+  Future<void> updateBloodGroup(String uid, String? bloodGroup);
+
   /// Complète le profil après connexion Google ; le téléphone est une donnée
   /// de contact saisie dans le profil et non un facteur d'authentification.
   Future<void> createProfile({

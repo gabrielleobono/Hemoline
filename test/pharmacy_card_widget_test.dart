@@ -6,7 +6,7 @@ import 'package:vitallink/features/pharmacy/presentation/widgets/pharmacy_card.d
 void main() {
   group('PharmacyCard Widget Tests', () {
     testWidgets(
-      'Affiche le nom, l adresse et le badge DE GARDE CE SOIR quand isOnDuty est true',
+      'Affiche le nom, l adresse et le statut De garde quand isOnDuty est true',
       (WidgetTester tester) async {
         const pharmacy = Pharmacy(
           id: 'test_1',
@@ -33,16 +33,18 @@ void main() {
         // Verifie que l adresse et la distance sont presentes
         expect(find.text('400 m • Rue des Palmiers, Cotonou'), findsOneWidget);
 
-        // Verifie le badge de garde
-        expect(find.text('DE GARDE CE SOIR'), findsOneWidget);
+        // Verifie le statut de garde et ses horaires
+        expect(find.text('De garde'), findsOneWidget);
+        expect(find.text('24h/24'), findsOneWidget);
 
-        // Verifie les boutons d action
-        expect(find.text('Appeler direct'), findsOneWidget);
-        expect(find.textContaining('Maps'), findsOneWidget);
+        // Verifie les actions : appel, itineraire, WhatsApp
+        expect(find.text('Appeler'), findsOneWidget);
+        expect(find.byTooltip('Itinéraire'), findsOneWidget);
+        expect(find.byTooltip('WhatsApp'), findsOneWidget);
       },
     );
 
-    testWidgets('Affiche les services / specialites proposes', (
+    testWidgets('Affiche le statut Ouverte et les horaires hors garde', (
       WidgetTester tester,
     ) async {
       const pharmacy = Pharmacy(
@@ -64,8 +66,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Vaccination'), findsOneWidget);
-      expect(find.text('Livraison 24h'), findsOneWidget);
+      expect(find.text('Ouverte'), findsOneWidget);
       expect(find.text('08h00 - 20h00'), findsOneWidget);
     });
   });

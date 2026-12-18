@@ -88,14 +88,14 @@ class StaffApplicationRepository {
     });
   }
 
-  /// Le justificatif est envoyé au back-office VitalLink (disque privé du
+  /// Le justificatif est envoyé au back-office Hemoline (disque privé du
   /// serveur), pas à Firebase Storage : l'API vérifie le jeton de
   /// l'utilisateur et le type réel du fichier.
   Future<void> _uploadDocument(File document) async {
     final url = VitalLinkApi.endpoint('staff-documents');
     final headers = await _headers();
     if (url.isEmpty || headers == null) {
-      throw StateError('API VitalLink indisponible ou utilisateur déconnecté.');
+      throw StateError('API Hemoline indisponible ou utilisateur déconnecté.');
     }
     final response = await _client
         .post(

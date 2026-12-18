@@ -42,7 +42,7 @@ class DonorProfile {
       lastDonation = last.toDate();
     }
     return DonorProfile(
-      bloodGroup: data['bloodGroup'] as String? ?? 'O+',
+      bloodGroup: data['bloodGroup'] as String? ?? '',
       available: data['available'] as bool? ?? true,
       lastDonationAt: lastDonation,
     );

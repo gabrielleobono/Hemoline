@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 
-import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../profile/presentation/providers/profile_providers.dart';
+import '../../../profile/presentation/providers/zone_provider.dart';
 import '../providers/pharmacy_provider.dart';
 import '../widgets/pharmacy_card.dart';
 import '../widgets/sector_map_preview.dart';
@@ -53,350 +51,175 @@ class _PharmacyListScreenState extends ConsumerState<PharmacyListScreen> {
         .where((p) => p.isCurrentlyOnDuty)
         .length;
     final palette = context.palette;
-    final profile = ref.watch(userProfileProvider).asData?.value;
+    final city =
+        ref.watch(activeZoneProvider).value?.city ??
+        ref.watch(guestZoneProvider).city;
     final positionAsync = ref.watch(userPositionProvider);
-    final cityLabel = profile != null && profile.city.isNotEmpty
-        ? profile.city
-        : 'votre secteur';
+    final noPosition =
+        !positionAsync.isLoading && positionAsync.asData?.value == null;
     final medicines = widget.medicines;
 
     return Scaffold(
       backgroundColor: palette.background,
-      appBar: AppBar(
-        backgroundColor: palette.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        title: Row(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 32),
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AppColors.tealLight,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.local_pharmacy_rounded,
-                color: AppColors.tealPrimary,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Pharmacies de Garde',
-                  style: TextStyle(
-                    color: palette.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.location_on,
-                      size: 12,
-                      color: AppColors.tealPrimary,
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      cityLabel,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.tealPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.only(top: 8, bottom: 32),
-        children: [
-          const SizedBox(height: 8),
-
-          // Recherche
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
-              controller: _searchController,
-              style: TextStyle(color: palette.textPrimary, fontSize: 14),
-              onChanged: (val) {
-                ref.read(pharmacySearchQueryProvider.notifier).setQuery(val);
-              },
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: palette.surface,
-                hintText: 'Rechercher une pharmacie ou un quartier...',
-                hintStyle: TextStyle(
-                  color: palette.textSecondary,
-                  fontSize: 14,
-                ),
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  color: palette.textSecondary,
-                  size: 22,
-                ),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(
-                          Icons.close_rounded,
-                          color: palette.textSecondary,
-                          size: 18,
-                        ),
-                        onPressed: () {
-                          _searchController.clear();
-                          ref
-                              .read(pharmacySearchQueryProvider.notifier)
-                              .setQuery('');
-                        },
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: palette.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: palette.border),
-                ),
-                focusedBorder: const OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(16)),
-                  borderSide: BorderSide(
-                    color: AppColors.tealPrimary,
-                    width: 1.5,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Filtres
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      ref
-                          .read(pharmacyFilterProvider.notifier)
-                          .setFilter(PharmacyFilter.openNow);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      decoration: BoxDecoration(
-                        color: activeFilter == PharmacyFilter.openNow
-                            ? AppColors.tealPrimary
-                            : AppColors.softBlue,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'Ouverte maintenant',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: activeFilter == PharmacyFilter.openNow
-                              ? Colors.white
-                              : AppColors.tealPrimary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      ref
-                          .read(pharmacyFilterProvider.notifier)
-                          .setFilter(PharmacyFilter.onDutyOnly);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      decoration: BoxDecoration(
-                        color: activeFilter == PharmacyFilter.onDutyOnly
-                            ? AppColors.tealPrimary
-                            : AppColors.softBlue,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'Officine de garde',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: activeFilter == PharmacyFilter.onDutyOnly
-                              ? Colors.white
-                              : AppColors.tealPrimary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          if (!positionAsync.isLoading && positionAsync.asData?.value == null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.softBlue,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      color: AppColors.tealPrimary,
-                      size: 20,
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pharmacies',
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1,
+                      color: palette.textPrimary,
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    onDutyCount > 0 ? '$onDutyCount de garde à $city' : city,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: TextField(
+                controller: _searchController,
+                style: TextStyle(color: palette.textPrimary, fontSize: 16),
+                onChanged: (val) {
+                  setState(() {});
+                  ref.read(pharmacySearchQueryProvider.notifier).setQuery(val);
+                },
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: palette.surface,
+                  hintText: 'Rechercher',
+                  hintStyle: TextStyle(
+                    color: palette.textSecondary,
+                    fontSize: 16,
+                  ),
+                  prefixIcon: Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Icon(
+                      Icons.search_rounded,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: palette.textSecondary,
+                            size: 20,
+                          ),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {});
+                            ref
+                                .read(pharmacySearchQueryProvider.notifier)
+                                .setQuery('');
+                          },
+                        )
+                      : null,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(
+                      color: palette.border.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(
+                      color: palette.border.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  focusedBorder: const OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(18)),
+                    borderSide: BorderSide(
+                      color: AppColors.tealPrimary,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                children: [
+                  _FilterPill(
+                    label: 'Ouvertes',
+                    selected: activeFilter == PharmacyFilter.openNow,
+                    onTap: () => ref
+                        .read(pharmacyFilterProvider.notifier)
+                        .setFilter(PharmacyFilter.openNow),
+                  ),
+                  const SizedBox(width: 8),
+                  _FilterPill(
+                    label: 'De garde',
+                    selected: activeFilter == PharmacyFilter.onDutyOnly,
+                    onTap: () => ref
+                        .read(pharmacyFilterProvider.notifier)
+                        .setFilter(PharmacyFilter.onDutyOnly),
+                  ),
+                  if (noPosition) ...[
                     const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Activez votre position pour trier les pharmacies par proximité.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _requestLocation,
-                      child: const Text('Activer'),
+                    _FilterPill(
+                      label: 'Près de moi',
+                      icon: Icons.near_me_rounded,
+                      selected: false,
+                      onTap: _requestLocation,
                     ),
                   ],
-                ),
+                ],
               ),
             ),
-          if (!positionAsync.isLoading && positionAsync.asData?.value == null)
-            const SizedBox(height: 12),
-
-          // Bannière Scan IA
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: GestureDetector(
-              onTap: () => context.push(AppRoutes.scan),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
+            const SizedBox(height: 16),
+            if (medicines.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.tealPrimary.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.tealPrimary.withValues(alpha: 0.35),
+                    for (final medicine in medicines)
+                      Chip(
+                        avatar: const Icon(
+                          Icons.medication_rounded,
+                          size: 18,
+                          color: AppColors.tealPrimary,
+                        ),
+                        label: Text(medicine),
+                        side: BorderSide.none,
+                        backgroundColor: AppColors.tealPrimary.withValues(
+                          alpha: 0.1,
+                        ),
+                        labelStyle: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.tealPrimary,
                         ),
                       ),
-                      child: const Icon(
-                        Icons.document_scanner_rounded,
-                        color: AppColors.tealPrimary,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            "Scanner une ordonnance avec l'IA",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Identifier les médicaments et localiser les officines',
-                            style: TextStyle(
-                              color: Color(0xFF94A3B8),
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: Colors.white,
-                      size: 18,
-                    ),
                   ],
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          if (medicines.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.softBlue,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  'Médicaments à demander : ${medicines.join(', ')}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.tealPrimary,
-                  ),
-                ),
-              ),
-            ),
-          if (medicines.isNotEmpty) const SizedBox(height: 12),
-
-          // Liste des pharmacies
-          if (pharmacies.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(40),
-              child: Center(
+            if (pharmacies.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(40, 48, 40, 48),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       Icons.search_off_rounded,
@@ -405,38 +228,87 @@ class _PharmacyListScreenState extends ConsumerState<PharmacyListScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Aucune pharmacie trouvée pour cette recherche.',
+                      'Aucune pharmacie trouvée',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: palette.textSecondary,
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
                 ),
-              ),
-            )
-          else
-            ...pharmacies.map(
-              (p) => Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 6,
+              )
+            else
+              ...pharmacies.map(
+                (p) => Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 6,
+                  ),
+                  child: PharmacyCard(pharmacy: p, medicines: medicines),
                 ),
-                child: PharmacyCard(pharmacy: p, medicines: medicines),
               ),
+            const SizedBox(height: 12),
+            SectorMapPreview(
+              onDutyCount: onDutyCount,
+              currentSector: city,
+              pharmacies: pharmacies,
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-          const SizedBox(height: 12),
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
 
-          // Carte sectorielle en bas du défilement
-          SectorMapPreview(
-            onDutyCount: onDutyCount,
-            currentSector: cityLabel,
-            pharmacies: pharmacies,
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final fg = selected ? Colors.white : palette.textPrimary;
+    return Material(
+      color: selected ? AppColors.tealPrimary : palette.surface,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: selected ? AppColors.tealPrimary : palette.border,
+        ),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 16, color: AppColors.tealPrimary),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

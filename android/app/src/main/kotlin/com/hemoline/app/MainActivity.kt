@@ -1,4 +1,4 @@
-package com.vitallink.vitallink
+package com.hemoline.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -1,6 +1,6 @@
-VitalLink : Runbook de Démo Officiel (FFCS 2026)
+Hemoline : Runbook de Démo Officiel (FFCS 2026)
 
-Projet : VitalLink
+Projet : Hemoline
 Cible : Hackathon FFCS 2026 — ODD 3 (Bonne santé et bien-être)
 Durée de présentation : 3 minutes chrono + 2 minutes Q&R
 Rôle de l'application : Passerelle citoyenne d'urgence vitale (don de sang ciblé, orientation pharmacies de garde, lecture d'ordonnances assistée par IA).
@@ -15,9 +15,9 @@ Rôle de l'application : Passerelle citoyenne d'urgence vitale (don de sang cibl
 2. Déroulé Chrono de la Présentation (3 Minutes)
 Minute 0:00 – 0:45 : L'Urgence Sang (ODD 3)
 
-    Message clé : En Afrique subsaharienne, le manque de sang d'urgence coûte des vies chaque jour. VitalLink transforme chaque citoyen en donneur potentiel ciblé.
+    Message clé : En Afrique subsaharienne, le manque de sang d'urgence coûte des vies chaque jour. Hemoline transforme chaque citoyen en donneur potentiel ciblé.
     Action écran :
-        Ouvrir l'accueil VitalLink.
+        Ouvrir l'accueil Hemoline.
         Montrer le bandeau d'alerte urgente en temps réel (ex: Besoin urgent O+ à l'Hôpital Général).
         Cliquer sur le détail de l'urgence : afficher la compatibilité sanguine et l'engagement citoyen ("Je me mobilise").
     Ce qu'on dit au jury :
@@ -53,11 +53,11 @@ Minute 2:30 – 3:00 : Architecture Technique & Impact
     Action écran : Revenir sur le profil citoyen unique (groupe sanguin, ville, historique solidaire).
     Ce qu'on dit au jury :
 
-        "VitalLink est conçu en Clean Architecture et Riverpod avec une approche offline-first. Qu'on soit connecté en 4G ou hors réseau, l'accès aux données vitales reste garanti."
+        "Hemoline est conçu en Clean Architecture et Riverpod avec une approche offline-first. Qu'on soit connecté en 4G ou hors réseau, l'accès aux données vitales reste garanti."
 
 3. Réponses aux Questions Pièges du Jury
-Question possible du jury 	Réponse d'ingénierie VitalLink
-"Comment connaissez-vous le stock réel de médicaments en pharmacie ?" 	"Nous ne prétendons pas connaître les stocks internes sans interfaçage logiciel agréé. VitalLink garantit la garde, les horaires et la géolocalisation certifiée, et facilite le contact téléphonique immédiat."
+Question possible du jury 	Réponse d'ingénierie Hemoline
+"Comment connaissez-vous le stock réel de médicaments en pharmacie ?" 	"Nous ne prétendons pas connaître les stocks internes sans interfaçage logiciel agréé. Hemoline garantit la garde, les horaires et la géolocalisation certifiée, et facilite le contact téléphonique immédiat."
 "Pourquoi un seul type de compte citoyen ?" 	"Pour maximiser l'adoption sans friction. Les alertes critiques sont validées institutionnellement par les structures sanitaires partenaires, évitant le spam et les faux signalements."
 "L'application fonctionne-t-elle sans réseau internet ?" 	"Oui. Les données de référence (pharmacies, hôpitaux, antécédents et alertes récentes) sont mises en cache localement via Firestore offline. Seule l'inférence IA nécessite une connexion ponctuelle."
 "Comment protégez-vous les clés API ?" 	"En production, les appels d'inférence passent par un proxy backend sécurisé et Secret Manager, garantissant qu'aucune clé privée ne réside dans le binaire client."
