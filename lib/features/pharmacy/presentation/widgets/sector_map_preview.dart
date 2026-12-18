@@ -95,7 +95,7 @@ class SectorMapPreview extends ConsumerWidget {
                   TileLayer(
                     urlTemplate:
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.vitallink.vitallink',
+                    userAgentPackageName: 'com.hemoline.app',
                   ),
                   MarkerLayer(
                     markers: [

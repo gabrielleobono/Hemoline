@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
-/// Logo officiel VitalLink extrait fidèlement de la maquette Figma :
+/// Logo officiel Hemoline extrait fidèlement de la maquette Figma :
 /// Conteneur rouge arrondi, goutte blanche pointée et croix rouge médicale centrée.
 class VitalLinkLogo extends StatelessWidget {
   final double size;

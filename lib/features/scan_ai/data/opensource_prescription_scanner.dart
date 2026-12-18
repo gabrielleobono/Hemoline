@@ -9,7 +9,7 @@ import '../domain/prescription_scan.dart';
 import '../domain/prescription_scanner.dart';
 import 'scan_exception.dart';
 
-/// Scanner d'ordonnances via le proxy du back-office VitalLink.
+/// Scanner d'ordonnances via le proxy du back-office Hemoline.
 ///
 /// L'app n'embarque aucune clé : elle envoie la photo au proxy
 /// (`POST /api/v1/scan`) avec le jeton Firebase de l'utilisateur et un jeton

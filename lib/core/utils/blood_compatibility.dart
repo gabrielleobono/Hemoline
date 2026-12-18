@@ -1,8 +1,3 @@
-import 'package:flutter/material.dart';
-
-import '../theme/app_colors.dart';
-import '../theme/app_palette.dart';
-
 /// Les 8 groupes sanguins (système ABO + Rhésus).
 enum BloodGroup {
   oNegative,
@@ -109,79 +104,5 @@ abstract final class BloodCompatibility {
           receiver != BloodGroup.oNegative)
         BloodGroup.oNegative,
     ];
-  }
-}
-
-/// Tableau visuel de compatibilité donneurs/receveurs, pour l'écran du guide
-/// donneur (`donor_guide`).
-class CompatibilityTable extends StatelessWidget {
-  const CompatibilityTable({super.key, this.highlightedGroup});
-
-  /// Groupe à mettre en avant (ex: celui du donneur connecté), ou `null`
-  /// pour un tableau neutre.
-  final BloodGroup? highlightedGroup;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Table(
-      border: TableBorder.all(color: palette.border),
-      columnWidths: const {0: FixedColumnWidth(64), 1: FlexColumnWidth()},
-      children: [
-        _headerRow(palette),
-        for (final receiver in BloodGroup.values) _row(receiver, palette),
-      ],
-    );
-  }
-
-  TableRow _headerRow(AppPalette palette) {
-    return TableRow(
-      decoration: BoxDecoration(color: palette.background),
-      children: [
-        _Cell('Receveur', bold: true, color: palette.textPrimary),
-        _Cell('Peut recevoir de', bold: true, color: palette.textPrimary),
-      ],
-    );
-  }
-
-  TableRow _row(BloodGroup receiver, AppPalette palette) {
-    final donors = BloodCompatibility.compatibleDonorsFor(
-      receiver,
-    ).map((g) => g.label).join(', ');
-    final isHighlighted = receiver == highlightedGroup;
-    return TableRow(
-      decoration: isHighlighted
-          ? BoxDecoration(color: AppColors.softBlue)
-          : null,
-      children: [
-        _Cell(receiver.label, bold: true, color: AppColors.primary),
-        _Cell(
-          donors,
-          color: isHighlighted ? AppColors.textPrimary : palette.textPrimary,
-        ),
-      ],
-    );
-  }
-}
-
-class _Cell extends StatelessWidget {
-  const _Cell(this.text, {required this.color, this.bold = false});
-
-  final String text;
-  final bool bold;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-          color: color,
-        ),
-      ),
-    );
   }
 }

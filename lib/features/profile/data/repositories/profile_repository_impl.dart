@@ -54,6 +54,19 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
+  Future<void> updateBloodGroup(String uid, String? bloodGroup) async {
+    final donorRef = _firestore.collection('donors').doc(uid);
+    final donorSnapshot = await donorRef.get();
+    final data = donorSnapshot.data();
+
+    await donorRef.set({
+      'bloodGroup': bloodGroup,
+      'available': data?['available'] as bool? ?? false,
+      'lastDonationAt': data?['lastDonationAt'],
+    });
+  }
+
+  @override
   Future<void> setDonorAvailability(String uid, bool available) async {
     await _firestore.collection('donors').doc(uid).set({
       'available': available,
