@@ -120,7 +120,9 @@ Future<void> _seedHospitals(FirebaseFirestore firestore) async {
     final id = h['id'] as String;
     final data = Map<String, dynamic>.from(h)..remove('id');
     await col.doc(id).set(data, SetOptions(merge: true));
-    print('Hôpital synchronisé : ${h['name']} (${h['country']} / ${h['region']})');
+    print(
+      'Hôpital synchronisé : ${h['name']} (${h['country']} / ${h['region']})',
+    );
   }
 }
 
