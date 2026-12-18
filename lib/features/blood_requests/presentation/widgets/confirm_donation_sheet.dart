@@ -1,418 +1,529 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_router.dart';
 import '../../../../core/services/launcher_service.dart';
-import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/utils/blood_compatibility.dart';
-import '../../../profile/data/models/donor_profile.dart';
-import '../../data/models/hospital.dart';
+import '../../../../core/utils/trip.dart';
+import '../../../../core/widgets/hemo_ui.dart';
+import '../../../auth/presentation/account_gate.dart';
 import '../../../home/data/models/blood_alert.dart';
+import '../../../pharmacy/presentation/providers/pharmacy_provider.dart';
+import '../../../profile/presentation/providers/profile_providers.dart';
+import '../../data/models/hospital.dart';
+import '../../data/repositories/donation_repository.dart';
+import '../providers/donation_providers.dart';
 
-/// Bottom sheet "Confirmer votre don" ouverte depuis l'écran de détail
-/// d'une urgence, une fois l'utilisateur prêt à s'engager.
+/// « Je viens donner » : le donneur confirme qu'il part réellement donner,
+/// puis voit que l'auteur de l'alerte a été prévenu.
 Future<void> showConfirmDonationSheet({
   required BuildContext context,
   required BloodAlert alert,
   required Hospital? hospital,
-}) {
-  return showModalBottomSheet(
+}) async {
+  // Le compte n'est demandé qu'ici, au moment de s'engager.
+  if (!await requireAccount(context, AccountReason.donate)) return;
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (context) =>
         ConfirmDonationSheet(alert: alert, hospital: hospital),
   );
 }
 
-class ConfirmDonationSheet extends StatefulWidget {
+class ConfirmDonationSheet extends ConsumerStatefulWidget {
   const ConfirmDonationSheet({super.key, required this.alert, this.hospital});
 
   final BloodAlert alert;
   final Hospital? hospital;
 
   @override
-  State<ConfirmDonationSheet> createState() => _ConfirmDonationSheetState();
+  ConsumerState<ConfirmDonationSheet> createState() =>
+      _ConfirmDonationSheetState();
 }
 
-class _ConfirmDonationSheetState extends State<ConfirmDonationSheet> {
-  final _phoneController = TextEditingController();
-  double? _distanceKm;
+class _ConfirmDonationSheetState extends ConsumerState<ConfirmDonationSheet> {
   bool _submitting = false;
-  BloodGroup? _selectedGroup;
+  String? _error;
 
-  @override
-  void initState() {
-    super.initState();
-    _distanceKm = widget.alert.distanceKm;
-    _selectedGroup = _compatibleGroups.isNotEmpty
-        ? _compatibleGroups.first
-        : null;
-    _refreshDistance();
+  /// Renseigné une fois l'engagement enregistré : affiche l'écran « C'est
+  /// noté ».
+  CreatorNotice? _notice;
+
+  BloodAlert get _alert => widget.alert;
+
+  /// Fiche de l'hôpital si référencé, sinon la position portée par l'alerte
+  /// (hôpital saisi à la main).
+  GeoPoint? get _place {
+    final fromHospital = widget.hospital?.location;
+    if (fromHospital != null &&
+        (fromHospital.latitude != 0 || fromHospital.longitude != 0)) {
+      return fromHospital;
+    }
+    return _alert.location;
   }
 
-  @override
-  void dispose() {
-    _phoneController.dispose();
-    super.dispose();
-  }
-
-  List<BloodGroup> get _compatibleGroups {
-    return widget.alert.compatibleGroups
-        .map(_parseBloodGroup)
-        .whereType<BloodGroup>()
-        .toList();
-  }
-
-  BloodGroup? _parseBloodGroup(String label) {
-    for (final group in BloodGroup.values) {
-      if (group.label == label) return group;
+  /// Raison qui empêche de s'engager, ou `null`.
+  String? _blocker() {
+    final donor = ref.watch(donorProfileProvider).asData?.value;
+    if (donor == null) return null;
+    final days = donor.daysUntilEligible;
+    if (days > 0) {
+      return 'Votre dernier don est trop récent : vous pourrez redonner '
+          'dans $days jour${days > 1 ? 's' : ''}.';
+    }
+    final group = donor.bloodGroup;
+    if (group.isNotEmpty &&
+        _alert.compatibleGroups.isNotEmpty &&
+        !_alert.compatibleGroups.contains(group)) {
+      return 'Votre groupe $group ne convient pas pour cette alerte '
+          '(${_alert.compatibleGroups.join(', ')}).';
     }
     return null;
   }
 
-  Future<void> _refreshDistance() async {
-    final hospital = widget.hospital;
-    if (hospital == null) return;
-    final position = await LocationService.getCurrentPosition();
-    if (position == null || !mounted) return;
-    setState(() {
-      _distanceKm = LocationService.distanceInKm(
-        startLatitude: position.latitude,
-        startLongitude: position.longitude,
-        endLatitude: hospital.location.latitude,
-        endLongitude: hospital.location.longitude,
-      );
-    });
-  }
-
   Future<void> _confirm() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Connecte-toi avec Google (onglet Profil) pour confirmer ta venue.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    setState(() => _submitting = true);
+    if (user == null) return;
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     try {
-      // Règle des 90 jours entre deux dons : on lit la date enregistrée dans
-      // le profil donneur (Profil → « J'ai donné du sang »).
-      final donorDoc = await FirebaseFirestore.instance
-          .collection('donors')
-          .doc(user.uid)
-          .get();
-      final donorData = donorDoc.data();
-      if (donorData != null) {
-        final remaining = DonorProfile.fromFirestore(
-          donorData,
-        ).daysUntilEligible;
-        if (remaining > 0) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Votre dernier don est trop récent : vous pourrez redonner '
-                  'dans $remaining jour${remaining > 1 ? 's' : ''}.',
-                ),
-              ),
-            );
-          }
-          return;
-        }
-      }
-
-      await FirebaseFirestore.instance
-          .collection('bloodAlerts')
-          .doc(widget.alert.id)
-          .collection('responses')
-          .doc(user.uid)
-          .set({
-            'status': 'coming',
-            'eta': Timestamp.now(),
-            'respondedAt': Timestamp.now(),
-          });
-
-      final hospital = widget.hospital;
-      if (hospital != null) {
-        await LauncherService.openMapsDirections(
-          latitude: hospital.location.latitude,
-          longitude: hospital.location.longitude,
-        );
-      }
-      if (mounted) Navigator.of(context).pop();
-    } catch (e) {
+      final profile = ref.read(userProfileProvider).asData?.value;
+      final donor = ref.read(donorProfileProvider).asData?.value;
+      final fullName = profile?.displayName ?? user.displayName ?? '';
+      final notice = await ref
+          .read(donationRepositoryProvider)
+          .commit(
+            alertId: _alert.id,
+            donorUid: user.uid,
+            // Prénom seulement : l'auteur de l'alerte est un inconnu.
+            donorName: fullName.trim().split(RegExp(r'\s+')).first,
+            donorBloodGroup: donor?.bloodGroup ?? '',
+          );
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      setState(() => _notice = notice);
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Impossible de confirmer : $e")));
+        setState(() => _error = 'Impossible d’enregistrer votre venue.');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
+  void _openChat() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.push(AppRoutes.alertChat(_alert.id, uid));
+  }
+
+  void _openDirections() {
+    final place = _place;
+    if (place == null) return;
+    LauncherService.openMapsDirections(
+      latitude: place.latitude,
+      longitude: place.longitude,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final alert = widget.alert;
-    final hospital = widget.hospital;
-    final etaMinutes = _distanceKm == null
-        ? null
-        : (_distanceKm! / 15 * 60).round().clamp(4, 90);
-    final requiredLabel = alert.compatibleGroups.length == 1
-        ? 'Compatible ${alert.compatibleGroups.first} requis'
-        : 'Compatible: ${alert.compatibleGroups.join(', ')}';
+    final position = ref.watch(userPositionProvider).asData?.value;
+    final km = Trip.km(position, _place);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
-        ),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          decoration: BoxDecoration(
-            color: palette.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              child: _notice == null
+                  ? _ConfirmView(
+                      key: const ValueKey('confirm'),
+                      alert: _alert,
+                      trip: km == null ? null : Trip.label(km),
+                      blocker: _blocker(),
+                      error: _error,
+                      submitting: _submitting,
+                      onConfirm: _confirm,
+                    )
+                  : _DoneView(
+                      key: const ValueKey('done'),
+                      alert: _alert,
+                      notice: _notice!,
+                      onDirections: _place == null ? null : _openDirections,
+                      onChat: _openChat,
+                    ),
+            ),
           ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: palette.border,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Handle extends StatelessWidget {
+  const _Handle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 40,
+        height: 4,
+        margin: const EdgeInsets.only(bottom: 24),
+        decoration: BoxDecoration(
+          color: context.palette.border,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConfirmView extends StatelessWidget {
+  const _ConfirmView({
+    super.key,
+    required this.alert,
+    required this.trip,
+    required this.blocker,
+    required this.error,
+    required this.submitting,
+    required this.onConfirm,
+  });
+
+  final BloodAlert alert;
+  final String? trip;
+  final String? blocker;
+  final String? error;
+  final bool submitting;
+  final VoidCallback onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Handle(),
+        Container(
+          width: 76,
+          height: 76,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.1),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.volunteer_activism_rounded,
+            color: AppColors.primary,
+            size: 36,
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Vous partez donner ?',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
+            color: palette.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Quelqu’un compte sur vous. L’auteur de l’alerte sera prévenu '
+          'de votre venue.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.45,
+            color: palette.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: palette.background,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  alert.recipientBloodGroup,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-                Text(
-                  'Confirmer votre don',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${alert.hospitalName} • Urgences',
-                  style: TextStyle(fontSize: 13, color: palette.textSecondary),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.background,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    etaMinutes == null
-                        ? 'Trajet estimé : ${_distanceKm?.toStringAsFixed(1) ?? alert.distanceKm.toStringAsFixed(1)} km'
-                        : 'Trajet estimé : ${_distanceKm!.toStringAsFixed(1)} km (env. $etaMinutes min en route via Maps)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Mon groupe sanguin',
+                      alert.hospitalName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                         color: palette.textPrimary,
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.softBlue,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        requiredLabel,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      trip ??
+                          [
+                            alert.serviceInfo,
+                            alert.district,
+                          ].where((s) => s.isNotEmpty).join(' · '),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: palette.textSecondary,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: BloodGroup.values.map((group) {
-                    final isCompatible = _compatibleGroups.contains(group);
-                    final isSelected = _selectedGroup == group;
-                    return GestureDetector(
-                      onTap: isCompatible
-                          ? () => setState(() => _selectedGroup = group)
-                          : null,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.primary
-                              : palette.background,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isSelected
-                                ? AppColors.primary
-                                : palette.border,
-                          ),
-                        ),
-                        child: Text(
-                          group.label,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected
-                                ? Colors.white
-                                : isCompatible
-                                ? palette.textPrimary
-                                : palette.textSecondary,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
+              ),
+            ],
+          ),
+        ),
+        if (blocker != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.info_outline_rounded,
+                  color: AppColors.warning,
+                  size: 20,
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  "Numéro pour l'équipe médicale",
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  decoration: BoxDecoration(
-                    color: palette.background,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: palette.border),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Row(
-                    children: [
-                      Text(
-                        '+237',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: palette.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _phoneController,
-                          keyboardType: TextInputType.phone,
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: palette.textPrimary,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: '699 00 12 34',
-                            hintStyle: TextStyle(color: palette.textSecondary),
-                            border: InputBorder.none,
-                            filled: false,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _submitting ? null : _confirm,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: _submitting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Je confirme ma venue & Itinéraire',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: hospital == null
-                        ? null
-                        : () => LauncherService.callPhone(hospital.phone),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: palette.textPrimary,
-                      side: BorderSide(color: palette.border),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      hospital == null
-                          ? "Appeler l'hôpital"
-                          : "Appeler l'hôpital (${hospital.phone})",
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    blocker!,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.4,
+                      color: palette.textPrimary,
                     ),
                   ),
                 ),
               ],
             ),
           ),
+        ],
+        const SizedBox(height: 24),
+        if (error != null) HemoError(error!),
+        HemoButton(
+          label: 'Oui, je pars donner',
+          loading: submitting,
+          onPressed: blocker == null ? onConfirm : null,
         ),
+        const SizedBox(height: 6),
+        TextButton(
+          onPressed: submitting ? null : () => Navigator.of(context).pop(),
+          style: TextButton.styleFrom(
+            foregroundColor: palette.textSecondary,
+            minimumSize: const Size.fromHeight(48),
+            textStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          child: const Text('Pas maintenant'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DoneView extends StatelessWidget {
+  const _DoneView({
+    super.key,
+    required this.alert,
+    required this.notice,
+    required this.onDirections,
+    required this.onChat,
+  });
+
+  final BloodAlert alert;
+  final CreatorNotice notice;
+  final VoidCallback? onDirections;
+  final VoidCallback onChat;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final (icon, status) = switch (notice) {
+      CreatorNotice.notified => (
+        Icons.notifications_active_rounded,
+        'L’auteur de l’alerte vient d’être prévenu',
       ),
+      CreatorNotice.inApp => (
+        Icons.visibility_rounded,
+        'Votre venue s’affiche sur son alerte',
+      ),
+      CreatorNotice.queued => (
+        Icons.cloud_upload_outlined,
+        'Il sera prévenu dès le retour du réseau',
+      ),
+    };
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Handle(),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 650),
+          curve: Curves.elasticOut,
+          builder: (context, t, child) =>
+              Transform.scale(scale: t, child: child),
+          child: Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: AppColors.success,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.success.withValues(alpha: 0.35),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.check_rounded,
+              color: Colors.white,
+              size: 48,
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text(
+          'C’est noté, merci !',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
+            color: palette.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: AppColors.success.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(30),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: AppColors.success),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  status,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.success,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text.rich(
+          TextSpan(
+            text: 'À l’accueil, donnez le code ',
+            children: [
+              TextSpan(
+                text: '#${alert.shortCode}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
+                  color: palette.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 15, color: palette.textSecondary),
+        ),
+        const SizedBox(height: 28),
+        if (onDirections != null) ...[
+          HemoButton(
+            label: 'Itinéraire',
+            icon: Icons.directions_rounded,
+            onPressed: onDirections,
+          ),
+          const SizedBox(height: 12),
+        ],
+        HemoOutlineButton(
+          label: 'Écrire à l’auteur',
+          icon: Icons.chat_bubble_outline_rounded,
+          onPressed: onChat,
+        ),
+        const SizedBox(height: 6),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          style: TextButton.styleFrom(
+            foregroundColor: palette.textSecondary,
+            minimumSize: const Size.fromHeight(48),
+            textStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          child: const Text('Fermer'),
+        ),
+      ],
     );
   }
 }

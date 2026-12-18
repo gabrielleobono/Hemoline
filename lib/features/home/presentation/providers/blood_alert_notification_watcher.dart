@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/router/app_router.dart';
 import '../../../../core/services/local_notifications_service.dart';
 import '../../../../core/utils/blood_compatibility.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
@@ -64,7 +65,8 @@ class BloodAlertNotificationWatcher {
       }
 
       LocalNotificationsService.show(
-        alertId: alert.id,
+        key: alert.id,
+        location: AppRoutes.emergencyDetail(alert.id),
         title: 'Alerte sang compatible : ${alert.recipientBloodGroup}',
         body: alert.hospitalName.isNotEmpty
             ? '${alert.hospitalName} a besoin de vous. Touchez pour répondre.'
