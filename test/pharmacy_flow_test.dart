@@ -14,12 +14,10 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Verifie les filtres rapides
-      expect(find.text('Ouverte maintenant'), findsOneWidget);
-      expect(find.textContaining('Officine de garde'), findsOneWidget);
-
-      // Verifie la presence du banner IA en bas
-      expect(find.textContaining('Scanner une ordonnance'), findsOneWidget);
+      // Verifie le titre et les filtres rapides
+      expect(find.text('Pharmacies'), findsOneWidget);
+      expect(find.text('Ouvertes'), findsOneWidget);
+      expect(find.text('De garde'), findsOneWidget);
 
       // Verifie la presence du champ de recherche
       expect(find.byType(TextField), findsOneWidget);
@@ -35,7 +33,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Clique sur le bouton de filtre de garde
-      final dutyFilterButton = find.textContaining('Officine de garde');
+      final dutyFilterButton = find.text('De garde');
       expect(dutyFilterButton, findsOneWidget);
       await tester.tap(dutyFilterButton);
       await tester.pumpAndSettle();

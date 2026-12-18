@@ -5,8 +5,10 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/router/app_router.dart';
+import 'core/services/app_prefs.dart';
 import 'core/services/firestore_offline_config.dart';
 import 'core/services/local_notifications_service.dart';
 import 'core/services/push_notifications_service.dart';
@@ -39,12 +41,16 @@ void main() async {
     FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
     return true;
   };
+  await AppPrefs.init();
+  // Dates en français (heure et jour des messages).
+  await initializeDateFormatting('fr');
   configureFirestoreOfflinePersistence();
   await LocalNotificationsService.initialize();
-  // Toucher une notification (push ou locale) ouvre l'alerte concernée.
-  void openAlert(String id) => appRouter.push(AppRoutes.emergencyDetail(id));
-  LocalNotificationsService.onOpenAlert = openAlert;
-  PushNotificationsService.onOpenAlert = openAlert;
+  // Toucher une notification (push ou locale) ouvre l'alerte ou la
+  // conversation concernée.
+  void open(String location) => appRouter.push(location);
+  LocalNotificationsService.onOpen = open;
+  PushNotificationsService.onOpen = open;
   await PushNotificationsService.initialize();
   if (kDebugMode) {
     // Réservé à l'environnement de développement ; jamais actif en release.
@@ -62,7 +68,7 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     return MaterialApp.router(
-      title: 'VitalLink',
+      title: 'Hemoline',
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,

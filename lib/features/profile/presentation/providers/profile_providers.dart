@@ -52,6 +52,13 @@ class DonorAvailabilityController {
     final uid = await _ref.read(currentUserIdProvider.future);
     await _ref.read(profileRepositoryProvider).setLastDonation(uid, date);
   }
+
+  Future<void> setBloodGroup(String? bloodGroup) async {
+    final uid = await _ref.read(currentUserIdProvider.future);
+    await _ref
+        .read(profileRepositoryProvider)
+        .updateBloodGroup(uid, bloodGroup);
+  }
 }
 
 final donorAvailabilityControllerProvider =

@@ -3,13 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/hemo_ui.dart';
 import '../../../auth/data/datasources/africa_locations.dart';
 import '../providers/profile_providers.dart';
 
-/// "Modifier ma localisation" : permet de changer pays/ville/région à tout
-/// moment depuis le Profil — notamment pour les profils créés avant l'ajout
-/// du champ région, qui en ont besoin pour voir les urgences de leur zone
-/// (cf. `bloodAlertsProvider`, filtré par pays + région).
+/// "Ma ville" : même choix qu'à la création du profil. La région (utilisée
+/// pour filtrer urgences et pharmacies) se déduit de la ville.
 class EditLocationScreen extends ConsumerStatefulWidget {
   const EditLocationScreen({super.key});
 
@@ -20,74 +19,26 @@ class EditLocationScreen extends ConsumerStatefulWidget {
 class _EditLocationScreenState extends ConsumerState<EditLocationScreen> {
   String? _country;
   String? _city;
-  String? _region;
-  bool _initialized = false;
+  String? _initialCountry;
+  String? _initialCity;
   bool _isSubmitting = false;
   String? _errorMessage;
 
-  void _initFrom(String country, String city, String region) {
-    if (_initialized) return;
-    final validCountry = AfricaLocations.citiesByCountry.containsKey(country)
-        ? country
-        : 'Cameroun';
-    final cities = AfricaLocations.citiesByCountry[validCountry]!;
-    final regions = AfricaLocations.regionOptionsFor(validCountry);
-    _country = validCountry;
-    _city = cities.contains(city) ? city : cities.first;
-    _region = regions.contains(region) ? region : regions.first;
-    _initialized = true;
+  void _initFrom(String country, String city) {
+    if (_initialCountry != null) return;
+    _initialCountry = country;
+    _initialCity = city;
+    _country = country;
+    _city = city;
   }
 
-  Future<void> _pickCountry() async {
-    final countries = AfricaLocations.citiesByCountry.keys.toList();
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => _PickerSheet(
-        title: 'Pays',
-        options: countries,
-        optionLabel: (c) => '${AfricaLocations.flagByCountry[c]}  $c',
-        selected: _country!,
-      ),
-    );
-    if (selected == null || !mounted) return;
-    setState(() {
-      _country = selected;
-      _city = AfricaLocations.citiesByCountry[selected]!.first;
-      _region = AfricaLocations.regionOptionsFor(selected).first;
-    });
-  }
-
-  Future<void> _pickCity() async {
-    final cities = AfricaLocations.citiesByCountry[_country]!;
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => _PickerSheet(
-        title: 'Ville',
-        options: cities,
-        optionLabel: (c) => c,
-        selected: _city!,
-      ),
-    );
-    if (selected == null || !mounted) return;
-    setState(() => _city = selected);
-  }
-
-  Future<void> _pickRegion() async {
-    final regions = AfricaLocations.regionOptionsFor(_country!);
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => _PickerSheet(
-        title: AfricaLocations.regionLabelFor(_country!),
-        options: regions,
-        optionLabel: (r) => r,
-        selected: _region!,
-      ),
-    );
-    if (selected == null || !mounted) return;
-    setState(() => _region = selected);
-  }
+  bool get _changed =>
+      _city != null && (_country != _initialCountry || _city != _initialCity);
 
   Future<void> _submit() async {
+    final country = _country;
+    final city = _city;
+    if (country == null || city == null) return;
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
@@ -95,16 +46,19 @@ class _EditLocationScreenState extends ConsumerState<EditLocationScreen> {
     try {
       await ref
           .read(profileLocationControllerProvider)
-          .updateLocation(country: _country!, city: _city!, region: _region!)
+          .updateLocation(
+            country: country,
+            city: city,
+            region: AfricaLocations.defaultRegionFor(country, city),
+          )
           .timeout(const Duration(seconds: 6), onTimeout: () {});
       if (!mounted) return;
       Navigator.of(context).pop();
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
-        _errorMessage =
-            "Impossible d'enregistrer : vérifiez votre connexion et réessayez.";
+        _errorMessage = 'Pas de connexion. Réessayez.';
       });
     }
   }
@@ -112,244 +66,64 @@ class _EditLocationScreenState extends ConsumerState<EditLocationScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final profileAsync = ref.watch(userProfileProvider);
+    final profile = ref.watch(userProfileProvider).asData?.value;
+    if (profile != null) _initFrom(profile.country, profile.city);
 
-    return Scaffold(
-      backgroundColor: palette.background,
-      appBar: AppBar(
-        backgroundColor: palette.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          'Modifier ma localisation',
-          style: TextStyle(
-            color: palette.textPrimary,
-            fontWeight: FontWeight.w700,
+    return HemoPage(
+      title: 'Ma ville',
+      subtitle: 'Vous verrez les urgences autour d’elle.',
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_errorMessage != null) HemoError(_errorMessage!),
+          HemoButton(
+            label: 'Enregistrer',
+            loading: _isSubmitting,
+            onPressed: _changed ? _submit : null,
           ),
-        ),
+        ],
       ),
-      body: profileAsync.when(
-        data: (profile) {
-          _initFrom(
-            profile?.country ?? 'Cameroun',
-            profile?.city ?? 'Douala',
-            profile?.region ?? '',
-          );
-          return SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              children: [
-                Text(
-                  "Utilisé pour n'afficher que les urgences et pharmacies de votre pays et région.",
-                  style: TextStyle(fontSize: 13, color: palette.textSecondary),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SelectField(
-                        label: 'PAYS',
-                        value:
-                            '${AfricaLocations.flagByCountry[_country]}  $_country',
-                        onTap: _pickCountry,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _SelectField(
-                        label: 'VILLE',
-                        value: _city!,
-                        onTap: _pickCity,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                _SelectField(
-                  label: AfricaLocations.regionLabelFor(
-                    _country!,
-                  ).toUpperCase(),
-                  value: _region!,
-                  onTap: _pickRegion,
-                ),
-                if (_errorMessage != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _errorMessage!,
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Enregistrer',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (error, stack) => Center(
-          child: Text(
-            'Impossible de charger le profil.',
-            style: TextStyle(color: palette.textSecondary),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SelectField extends StatelessWidget {
-  const _SelectField({
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-            color: palette.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              color: palette.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: palette.border),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    value,
-                    style: TextStyle(color: palette.textPrimary, fontSize: 14),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: palette.textSecondary,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PickerSheet extends StatelessWidget {
-  const _PickerSheet({
-    required this.title,
-    required this.options,
-    required this.optionLabel,
-    required this.selected,
-  });
-
-  final String title;
-  final List<String> options;
-  final String Function(String) optionLabel;
-  final String selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.6,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+      children: profile == null
+          ? const [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: palette.textPrimary,
-                  ),
+                padding: EdgeInsets.only(top: 48),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 ),
               ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
+            ]
+          : [
+              for (final entry in AfricaLocations.citiesByCountry.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+                  child: Text(
+                    '${AfricaLocations.flagByCountry[entry.key] ?? ''}  ${entry.key}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
                   children: [
-                    for (final option in options)
-                      ListTile(
-                        title: Text(optionLabel(option)),
-                        trailing: option == selected
-                            ? Icon(Icons.check, color: AppColors.success)
-                            : null,
-                        onTap: () => Navigator.of(context).pop(option),
+                    for (final city in entry.value)
+                      HemoChip(
+                        label: city,
+                        selected: _country == entry.key && _city == city,
+                        onTap: _isSubmitting
+                            ? null
+                            : () => setState(() {
+                                _country = entry.key;
+                                _city = city;
+                              }),
                       ),
                   ],
                 ),
-              ),
+              ],
             ],
-          ),
-        ),
-      ),
     );
   }
 }

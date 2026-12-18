@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../../profile/presentation/providers/profile_providers.dart';
+import '../../../profile/presentation/providers/zone_provider.dart';
 import '../../data/models/pharmacy.dart';
 import '../../data/repositories/pharmacy_repository.dart';
 
@@ -65,13 +65,9 @@ const pharmacySearchRadiusInMeters = 10000.0;
 final rawPharmaciesStreamProvider = StreamProvider.autoDispose<List<Pharmacy>>((
   ref,
 ) async* {
-  final profile = await ref.watch(userProfileProvider.future);
-  if (profile == null || profile.country.isEmpty || profile.region.isEmpty) {
-    yield const [];
-    return;
-  }
+  final zone = await ref.watch(activeZoneProvider.future);
   final repo = ref.watch(pharmacyRepositoryProvider);
-  yield* repo.watchPharmacies(country: profile.country, region: profile.region);
+  yield* repo.watchPharmacies(country: zone.country, region: zone.region);
 });
 
 /// Toutes les pharmacies officielles du secteur, sans la
@@ -111,13 +107,17 @@ final filteredPharmaciesProvider = Provider<List<Pharmacy>>((ref) {
     // laisser cette marge dépasser 500 m.
     final accuracyMargin = userPos.accuracy.clamp(0.0, 500.0).toDouble();
     final effectiveRadius = pharmacySearchRadiusInMeters + accuracyMargin;
-    list = list
+    final nearby = list
         .where(
           (pharmacy) =>
               pharmacy.distanceInMeters != null &&
               pharmacy.distanceInMeters! <= effectiveRadius,
         )
         .toList();
+    // Personne loin de la ville affichée (autre ville choisie, ou GPS
+    // imprécis) : plutôt qu'une liste vide, on montre toute la ville, triée
+    // par distance.
+    if (nearby.isNotEmpty) list = nearby;
   }
 
   // Les pharmacies fermées et non de garde ne sont jamais affichées.

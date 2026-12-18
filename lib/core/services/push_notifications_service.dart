@@ -4,28 +4,48 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import '../router/app_router.dart';
 import 'local_notifications_service.dart';
 
 /// Notifications push FCM.
 ///
 /// Le jeton de l'appareil est enregistré dans `users/{uid}.fcmTokens` : c'est
-/// là que le back-office VitalLink le lit pour cibler les donneurs compatibles
+/// là que le back-office Hemoline le lit pour cibler les donneurs compatibles
 /// d'une zone (alerte sang, annonce). L'envoi est toujours fait côté serveur.
 ///
 /// - app fermée ou en arrière-plan : Android/iOS affichent eux-mêmes la
 ///   notification (message FCM avec bloc `notification`) ;
 /// - app au premier plan : FCM ne l'affiche pas, on passe par
 ///   [LocalNotificationsService] ;
-/// - toucher la notification ouvre l'alerte (`data.alertId`).
+/// - toucher la notification ouvre l'alerte (`data.alertId`), ou la
+///   conversation pour un message (`data.type == 'chat'`).
 abstract final class PushNotificationsService {
   static final _messaging = FirebaseMessaging.instance;
 
   static StreamSubscription<String>? _refreshSub;
   static String? _registeredUid;
 
-  /// Ouverture d'une alerte demandée par une notification touchée. Branché
-  /// par le routeur au démarrage.
-  static void Function(String alertId)? onOpenAlert;
+  /// Ouverture de l'écran visé par une notification touchée (chemin du
+  /// routeur). Branché au démarrage.
+  static void Function(String location)? onOpen;
+
+  /// Conversation affichée à l'écran (`alertId/donorUid`) : ses messages ne
+  /// déclenchent pas de bannière, comme dans une messagerie.
+  static String? activeConversation;
+
+  static String conversationKey(String alertId, String donorUid) =>
+      '$alertId/$donorUid';
+
+  /// Écran à ouvrir pour une notification, ou `null`.
+  static String? locationFor(Map<String, dynamic> data) {
+    final alertId = data['alertId'];
+    if (alertId is! String || alertId.isEmpty) return null;
+    final donorUid = data['donorUid'];
+    if (data['type'] == 'chat' && donorUid is String && donorUid.isNotEmpty) {
+      return AppRoutes.alertChat(alertId, donorUid);
+    }
+    return AppRoutes.emergencyDetail(alertId);
+  }
 
   static Future<void> initialize() async {
     FirebaseMessaging.onMessage.listen(_showForeground);
@@ -104,15 +124,23 @@ abstract final class PushNotificationsService {
   static void _showForeground(RemoteMessage message) {
     final notification = message.notification;
     if (notification == null) return;
+    final data = message.data;
+    final chat = data['type'] == 'chat';
+    final key = chat
+        ? conversationKey('${data['alertId']}', '${data['donorUid']}')
+        : data['alertId'] as String?;
+    if (chat && key == activeConversation) return;
     LocalNotificationsService.show(
-      title: notification.title ?? 'VitalLink',
+      title: notification.title ?? 'Hemoline',
       body: notification.body ?? '',
-      alertId: message.data['alertId'] as String?,
+      key: key,
+      location: locationFor(data),
+      chat: chat,
     );
   }
 
   static void _handleOpened(RemoteMessage message) {
-    final alertId = message.data['alertId'];
-    if (alertId is String && alertId.isNotEmpty) onOpenAlert?.call(alertId);
+    final location = locationFor(message.data);
+    if (location != null) onOpen?.call(location);
   }
 }

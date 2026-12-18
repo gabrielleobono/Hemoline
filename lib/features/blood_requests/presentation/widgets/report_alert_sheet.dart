@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../auth/presentation/account_gate.dart';
 
 /// Motifs de signalement (valeurs attendues par les règles Firestore et le
 /// back-office : `fake`, `wrong_info`, `abuse`, `other`).
@@ -19,8 +20,10 @@ const _reasons = <String, String>{
 Future<void> showReportAlertSheet({
   required BuildContext context,
   required String alertId,
-}) {
-  return showModalBottomSheet(
+}) async {
+  if (!await requireAccount(context, AccountReason.report)) return;
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

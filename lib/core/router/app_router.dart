@@ -1,16 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/account_gate.dart';
 import '../../features/auth/presentation/screens/complete_profile_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/auth/presentation/screens/staff_application_screen.dart';
+import '../../features/blood_requests/presentation/screens/alert_chat_screen.dart';
 import '../../features/blood_requests/presentation/screens/create_alert_screen.dart';
 import '../../features/blood_requests/presentation/screens/emergency_detail_screen.dart';
 import '../../features/blood_requests/presentation/screens/emergency_screen.dart';
 import '../../features/donor_guide/presentation/screens/donor_guide_screen.dart';
 import '../../features/home/presentation/screens/dashboard_screen.dart';
+import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/home/presentation/widgets/home_shell.dart';
 import '../../features/pharmacy/presentation/screens/pharmacy_list_screen.dart';
 import '../../features/profile/presentation/screens/edit_location_screen.dart';
@@ -21,6 +25,7 @@ import '../../features/scan_ai/presentation/scan_screen.dart';
 /// Chemins de navigation de l'application.
 abstract final class AppRoutes {
   static const splash = '/splash';
+  static const onboarding = '/welcome';
   static const login = '/login';
   static const completeProfile = '/complete-profile';
   static const staffApplication = '/staff-application';
@@ -35,6 +40,10 @@ abstract final class AppRoutes {
 
   static const createEmergency = '/emergencies/new';
   static String emergencyDetail(String alertId) => '/emergencies/$alertId';
+
+  /// Conversation entre l'auteur d'une alerte et un donneur engagé.
+  static String alertChat(String alertId, String donorUid) =>
+      '/chat/$alertId/$donorUid';
 }
 
 /// Mémorise, pour la session en cours, qu'un profil `users/{uid}` existe déjà
@@ -42,38 +51,36 @@ abstract final class AppRoutes {
 /// que [appRouter.redirect] l'a confirmé une première fois.
 bool _profileConfirmed = false;
 
-/// Mode Invité : accès libre à l'app sans compte ni profil, choisi
-/// explicitement sur l'écran de connexion ("Continuer sans compte"). Tant que
-/// c'est actif, le `redirect` n'impose plus ni connexion ni inscription.
-bool _guestMode = false;
-
 /// À appeler juste après la création réussie du profil (écran "Compléter mon
 /// profil") pour que le prochain `redirect` n'essaie pas de rediriger à
 /// nouveau.
 void markProfileComplete() => _profileConfirmed = true;
 
-/// À appeler quand l'utilisateur choisit "Continuer sans compte".
-void enterGuestMode() => _guestMode = true;
+/// À appeler lors de la déconnexion : le prochain compte connecté devra de
+/// nouveau prouver qu'il a un profil.
+void resetSession() => _profileConfirmed = false;
 
-/// À appeler lors de la déconnexion pour forcer le prochain `redirect` à
-/// renvoyer vers l'écran de connexion.
-void resetSession() {
-  _profileConfirmed = false;
-  _guestMode = false;
-}
+/// Écrans accessibles quel que soit l'état du compte.
+const _openRoutes = {
+  AppRoutes.splash,
+  AppRoutes.onboarding,
+  AppRoutes.login,
+  AppRoutes.completeProfile,
+  AppRoutes.staffApplication,
+};
 
 final appRouter = GoRouter(
   initialLocation: AppRoutes.splash,
+  // L'app est entièrement visitable sans compte : on ne redirige jamais vers
+  // la connexion. La seule redirection concerne quelqu'un qui vient de se
+  // connecter avec Google sans avoir encore rempli son profil.
   redirect: (context, state) async {
-    final location = state.matchedLocation;
-    if (_guestMode || location == AppRoutes.login) return null;
-    if (location == AppRoutes.splash) return null;
-    if (_profileConfirmed || location == AppRoutes.completeProfile) {
+    if (_profileConfirmed || _openRoutes.contains(state.matchedLocation)) {
       return null;
     }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) return null;
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) return AppRoutes.login;
       final doc = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
@@ -82,9 +89,6 @@ final appRouter = GoRouter(
         _profileConfirmed = true;
         return null;
       }
-      // Session invité d'un lancement précédent : on repropose la connexion
-      // Google (le compte invité y sera rattaché) plutôt que l'inscription.
-      if (user.isAnonymous) return AppRoutes.login;
       return AppRoutes.completeProfile;
     } catch (_) {
       // Auth/Firestore indisponible : ne bloque pas la navigation.
@@ -97,8 +101,33 @@ final appRouter = GoRouter(
       builder: (context, state) => const SplashScreen(),
     ),
     GoRoute(
+      path: AppRoutes.onboarding,
+      pageBuilder: (context, state) => CustomTransitionPage(
+        key: state.pageKey,
+        child: const OnboardingScreen(),
+        transitionsBuilder: (context, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+    ),
+    // Connexion : s'ouvre par-dessus l'écran en cours, seulement quand une
+    // action l'exige. La fermer ramène exactement là où l'on était.
+    GoRoute(
       path: AppRoutes.login,
-      builder: (context, state) => const SignInScreen(),
+      pageBuilder: (context, state) => CustomTransitionPage(
+        key: state.pageKey,
+        fullscreenDialog: true,
+        child: SignInScreen(
+          reason: state.extra is AccountReason
+              ? state.extra! as AccountReason
+              : AccountReason.general,
+        ),
+        transitionsBuilder: (context, animation, _, child) => SlideTransition(
+          position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+          ),
+          child: child,
+        ),
+      ),
     ),
     GoRoute(
       path: AppRoutes.completeProfile,
@@ -132,6 +161,13 @@ final appRouter = GoRouter(
       path: '/emergencies/:alertId',
       builder: (context, state) =>
           EmergencyDetailScreen(alertId: state.pathParameters['alertId']!),
+    ),
+    GoRoute(
+      path: '/chat/:alertId/:donorUid',
+      builder: (context, state) => AlertChatScreen(
+        alertId: state.pathParameters['alertId']!,
+        donorUid: state.pathParameters['donorUid']!,
+      ),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>

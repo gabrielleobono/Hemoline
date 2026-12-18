@@ -364,7 +364,7 @@ class _EligibilityQuizState extends State<EligibilityQuiz> {
         Expanded(
           child: ListView.builder(
             controller: _scrollController,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
             itemCount: itemCount,
             itemBuilder: (context, index) {
               if (index == _visibleLines.length) return const _TypingBubble();
@@ -375,7 +375,7 @@ class _EligibilityQuizState extends State<EligibilityQuiz> {
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
             child: _vitaTyping
                 ? const SizedBox.shrink()
                 : _isDone
@@ -384,9 +384,9 @@ class _EligibilityQuizState extends State<EligibilityQuiz> {
                     child: OutlinedButton(
                       onPressed: _restart,
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(vertical: 17),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(18),
                         ),
                       ),
                       child: const Text('Refaire le quiz'),
@@ -412,7 +412,7 @@ class _EligibilityQuizState extends State<EligibilityQuiz> {
   }
 }
 
-/// Avatar de "Vita" dans la conversation — reprend l'icône VitalLink
+/// Avatar de "Vita" dans la conversation — reprend l'icône Hemoline
 /// utilisée partout dans l'app (splash, profil, dashboard).
 class _VitaAvatar extends StatelessWidget {
   const _VitaAvatar();
@@ -586,9 +586,9 @@ class _YesNoBar extends StatelessWidget {
           child: OutlinedButton(
             onPressed: () => onAnswer(false),
             style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
+              padding: const EdgeInsets.symmetric(vertical: 17),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
             child: Text(falseLabel),
@@ -600,9 +600,9 @@ class _YesNoBar extends StatelessWidget {
               ? OutlinedButton(
                   onPressed: () => onAnswer(true),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 17),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                   child: Text(trueLabel),
@@ -612,9 +612,9 @@ class _YesNoBar extends StatelessWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 17),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     elevation: 0,
                   ),
@@ -670,7 +670,7 @@ class _NumberInputBar extends StatelessWidget {
                     vertical: 12,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(color: palette.border),
                   ),
                 ),

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -7,21 +8,52 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../account_gate.dart';
 import '../providers/auth_providers.dart';
 import '../../../../core/api/vitallink_api.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/services/launcher_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/vital_link_logo.dart';
 
-/// Écran de connexion : compte Google (gratuit, contrairement aux codes SMS
-/// facturés par Firebase), ou mode invité sans compte.
+/// Écran de connexion, ouvert uniquement quand une action demande un compte.
+/// Un logo, deux titres, une phrase qui dit pourquoi, un seul bouton.
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({super.key});
+  const SignInScreen({super.key, this.reason = AccountReason.general});
+
+  final AccountReason reason;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
 }
+
+/// Titre, sous-titre et explication selon l'action demandée.
+(String, String, String) _copyFor(AccountReason reason) => switch (reason) {
+  AccountReason.createAlert => (
+    'Publier une alerte',
+    'Connectez-vous pour continuer',
+    'Chaque alerte est liée à un compte : c’est ce qui évite les fausses '
+        'demandes.',
+  ),
+  AccountReason.donate => (
+    'Merci de venir donner',
+    'Connectez-vous pour confirmer',
+    'L’hôpital saura que vous arrivez, et nous vérifions le délai entre deux '
+        'dons.',
+  ),
+  AccountReason.report => (
+    'Signaler une alerte',
+    'Connectez-vous pour continuer',
+    'Un signalement lié à un compte reste fiable pour notre équipe.',
+  ),
+  AccountReason.profile || AccountReason.general => (
+    'Devenez donneur',
+    'Rejoignez le réseau Hemoline',
+    'Recevez les alertes de votre groupe sanguin quand un hôpital proche a '
+        'besoin de vous.',
+  ),
+};
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
   bool _isSubmitting = false;
@@ -49,6 +81,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     }
   }
 
+  void _close() {
+    if (context.canPop()) {
+      context.pop(false);
+    } else {
+      context.go(AppRoutes.home);
+    }
+  }
+
   Future<void> _signInWithGoogle() async {
     setState(() {
       _isSubmitting = true;
@@ -62,9 +102,30 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         setState(() => _isSubmitting = false);
         return;
       }
-      // Le routeur envoie vers « Compléter mon profil » si c'est un nouveau
-      // compte, sinon vers l'accueil.
-      context.go(AppRoutes.home);
+      // Nouveau compte : on complète d'abord le profil. Sinon on revient à
+      // l'action qui avait demandé la connexion.
+      var hasProfile = true;
+      try {
+        hasProfile =
+            (await FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(user.uid)
+                    .get())
+                .exists;
+      } catch (_) {
+        // Hors ligne : le routeur refera la vérification plus tard.
+      }
+      if (!mounted) return;
+      if (!hasProfile) {
+        context.go(AppRoutes.completeProfile);
+        return;
+      }
+      markProfileComplete();
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go(AppRoutes.home);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -80,7 +141,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         case 'network-request-failed':
           return 'Pas de connexion internet. Réessayez quand le réseau revient.';
         case 'user-disabled':
-          return 'Ce compte a été désactivé. Contactez le support VitalLink.';
+          return 'Ce compte a été désactivé. Contactez le support Hemoline.';
         case 'account-exists-with-different-credential':
           return 'Cette adresse est déjà liée à un autre mode de connexion.';
       }
@@ -100,236 +161,126 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     return 'La connexion Google a échoué. Réessayez.';
   }
 
-  void _continueAsGuest() {
-    enterGuestMode();
-    context.go(AppRoutes.home);
-  }
-
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Scaffold(
-      backgroundColor: palette.background,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          children: [
-            Row(
+    final (title, subtitle, body) = _copyFor(widget.reason);
+    return PopScope(
+      canPop: context.canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        // Ouvert sans écran en dessous : « retour » ramène à l'accueil au
+        // lieu de quitter l'app.
+        if (!didPop) context.go(AppRoutes.home);
+      },
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                InkWell(
-                  onTap: context.canPop() ? () => context.pop() : null,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(Icons.arrow_back, color: palette.textPrimary),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    onPressed: _close,
+                    style: IconButton.styleFrom(
+                      backgroundColor: palette.surface,
+                      side: BorderSide(color: palette.border),
+                    ),
+                    icon: Icon(Icons.close_rounded, color: palette.textPrimary),
+                    tooltip: 'Fermer',
                   ),
                 ),
-                const SizedBox(width: 6),
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.water_drop,
-                    color: Colors.white,
-                    size: 20,
+                const Spacer(flex: 2),
+                const VitalLinkLogo(size: 72),
+                const SizedBox(height: 32),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 32,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1,
+                    color: palette.textPrimary,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'VitalLink',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: palette.textPrimary,
-                        ),
+                const SizedBox(height: 8),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.3,
+                    color: palette.textPrimary.withValues(alpha: 0.75),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  body,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.5,
+                    color: palette.textSecondary,
+                  ),
+                ),
+                const Spacer(flex: 3),
+                if (_errorMessage != null) ...[
+                  Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                _GoogleButton(
+                  loading: _isSubmitting,
+                  onPressed: _isSubmitting ? null : _signInWithGoogle,
+                ),
+                const SizedBox(height: 18),
+                Center(
+                  child: Text.rich(
+                    textAlign: TextAlign.center,
+                    TextSpan(
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.5,
+                        color: palette.textSecondary,
                       ),
-                      Text(
-                        'Connexion',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: palette.textSecondary,
+                      children: [
+                        const TextSpan(
+                          text: 'En continuant, vous acceptez les ',
                         ),
-                      ),
-                    ],
+                        TextSpan(
+                          text: 'Conditions',
+                          recognizer: _termsTap,
+                          style: TextStyle(
+                            color: palette.textPrimary,
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                        const TextSpan(text: ' et la '),
+                        TextSpan(
+                          text: 'Confidentialité',
+                          recognizer: _privacyTap,
+                          style: TextStyle(
+                            color: palette.textPrimary,
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                        const TextSpan(text: '.'),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            // Bloc informatif (un seul type de compte dans l'app).
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.softBlue,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                          'Don de sang',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "Réseau d'urgence",
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    height: 32,
-                    child: VerticalDivider(color: palette.border, width: 1),
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                          'Pharmacies',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.tealPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Gardes en direct',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 28),
-            Text(
-              'Créez votre compte donneur',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: palette.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Un compte permet de recevoir les alertes de votre groupe '
-              'sanguin et de répondre quand un hôpital proche a besoin de vous.',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: palette.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            _GoogleButton(
-              loading: _isSubmitting,
-              onPressed: _isSubmitting ? null : _signInWithGoogle,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Aucun mot de passe à retenir. VitalLink reçoit seulement votre '
-              'nom et votre adresse e-mail, jamais vos contacts ni vos messages.',
-              style: TextStyle(fontSize: 12, color: palette.textSecondary),
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _errorMessage!,
-                style: const TextStyle(color: AppColors.primary, fontSize: 13),
-              ),
-            ],
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(child: Divider(color: palette.border)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(
-                    'ou',
-                    style: TextStyle(color: palette.textSecondary),
-                  ),
-                ),
-                Expanded(child: Divider(color: palette.border)),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _isSubmitting ? null : _continueAsGuest,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.softBlue,
-                  foregroundColor: AppColors.info,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: const Text(
-                  'Continuer sans compte (Mode Invité)',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Accès immédiat aux pharmacies de garde et alertes critiques.',
-              style: TextStyle(fontSize: 12, color: palette.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            RichText(
-              textAlign: TextAlign.center,
-              text: TextSpan(
-                style: TextStyle(fontSize: 11, color: palette.textSecondary),
-                children: [
-                  const TextSpan(text: 'En continuant, vous acceptez nos '),
-                  TextSpan(
-                    text: "Conditions d'utilisation",
-                    recognizer: _termsTap,
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const TextSpan(text: ' et notre '),
-                  TextSpan(
-                    text: 'Politique de confidentialité',
-                    recognizer: _privacyTap,
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const TextSpan(text: '.'),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -353,7 +304,7 @@ class _GoogleButton extends StatelessWidget {
 
     return SizedBox(
       width: double.infinity,
-      height: 54,
+      height: 58,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
