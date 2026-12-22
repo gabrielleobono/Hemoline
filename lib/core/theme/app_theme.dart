@@ -4,10 +4,14 @@ import 'app_colors.dart';
 import 'app_palette.dart';
 
 abstract final class AppTheme {
+  /// Meme police que le site web (Archivo), declaree dans pubspec.yaml.
+  static const fontFamily = 'Archivo';
+
   static ThemeData light() {
     const palette = AppPalette.light;
     final base = ThemeData(
       useMaterial3: true,
+      fontFamily: AppTheme.fontFamily,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
@@ -75,6 +79,7 @@ abstract final class AppTheme {
     const palette = AppPalette.dark;
     final base = ThemeData(
       useMaterial3: true,
+      fontFamily: AppTheme.fontFamily,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,

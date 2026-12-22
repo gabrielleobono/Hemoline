@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../data/models/opening_hours.dart';
 import '../../data/models/pharmacy.dart';
 
 class PharmacyCard extends StatelessWidget {
@@ -129,7 +130,18 @@ class PharmacyCard extends StatelessWidget {
     final subtitleText = pharmacy.formattedDistance.isNotEmpty
         ? '${pharmacy.formattedDistance} \u2022 ${pharmacy.address}'
         : pharmacy.address;
-    final onDuty = pharmacy.isOnDuty;
+    final onDuty = pharmacy.isCurrentlyOnDuty;
+    final hours = pharmacy.openingHours;
+    final status = hours?.statusAt(DateTime.now());
+
+    // Statut affiché : la garde prime, sinon les horaires d'ouverture.
+    final (String label, Color tone, String detail) = onDuty
+        ? ('De garde', AppColors.tealPrimary, pharmacy.dutySchedule)
+        : status == null
+        ? ('Horaires non renseignés', palette.textSecondary, '')
+        : status.isOpen
+        ? ('Ouverte', AppColors.success, status.detail)
+        : ('Fermée', AppColors.primary, status.detail);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -192,25 +204,22 @@ class PharmacyCard extends StatelessWidget {
               Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: onDuty ? AppColors.tealPrimary : AppColors.success,
-                ),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: tone),
               ),
               const SizedBox(width: 8),
               Text(
-                onDuty ? 'De garde' : 'Ouverte',
+                label,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: onDuty ? AppColors.tealPrimary : AppColors.success,
+                  color: tone,
                 ),
               ),
-              if (pharmacy.dutySchedule.isNotEmpty) ...[
+              if (detail.isNotEmpty) ...[
                 Text('  ·  ', style: TextStyle(color: palette.textSecondary)),
                 Flexible(
                   child: Text(
-                    pharmacy.dutySchedule,
+                    detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -222,6 +231,7 @@ class PharmacyCard extends StatelessWidget {
               ],
             ],
           ),
+          if (hours != null) _WeekHours(hours: hours),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -293,6 +303,125 @@ class _SquareAction extends StatelessWidget {
         ),
         icon: Icon(icon),
       ),
+    );
+  }
+}
+
+/// Horaires de la semaine, repliés par défaut ; aujourd'hui en gras.
+class _WeekHours extends StatefulWidget {
+  const _WeekHours({required this.hours});
+
+  final OpeningHours hours;
+
+  @override
+  State<_WeekHours> createState() => _WeekHoursState();
+}
+
+class _WeekHoursState extends State<_WeekHours> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final today = OpeningHours.todayIndex(DateTime.now());
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 16,
+                  color: palette.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _expanded ? 'Masquer les horaires' : 'Horaires de la semaine',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textSecondary,
+                  ),
+                ),
+                Icon(
+                  _expanded
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  size: 18,
+                  color: palette.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: !_expanded
+              ? const SizedBox(width: double.infinity)
+              : Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.tealPrimary.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < 7; i++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  OpeningHours.dayNames[i],
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: i == today
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                OpeningHours.formatRange(
+                                  widget.hours.ranges[i],
+                                ),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: i == today
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                  color: widget.hours.ranges[i].isEmpty
+                                      ? palette.textSecondary
+                                      : palette.textPrimary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }
