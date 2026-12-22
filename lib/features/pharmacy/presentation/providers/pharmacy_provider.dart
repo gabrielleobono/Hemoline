@@ -120,9 +120,10 @@ final filteredPharmaciesProvider = Provider<List<Pharmacy>>((ref) {
     if (nearby.isNotEmpty) list = nearby;
   }
 
-  // Les pharmacies fermées et non de garde ne sont jamais affichées.
+  // Les pharmacies fermées (d'après leurs horaires) et non de garde ne sont
+  // jamais affichées. Sans horaires renseignés, seule la garde compte.
   list = list
-      .where((pharmacy) => pharmacy.isOpen || pharmacy.isCurrentlyOnDuty)
+      .where((pharmacy) => pharmacy.isOpenNow || pharmacy.isCurrentlyOnDuty)
       .toList();
 
   // Filtrage : Officines de garde confirmée uniquement

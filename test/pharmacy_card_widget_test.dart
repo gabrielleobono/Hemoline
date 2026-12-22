@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vitallink/features/pharmacy/data/models/opening_hours.dart';
 import 'package:vitallink/features/pharmacy/data/models/pharmacy.dart';
 import 'package:vitallink/features/pharmacy/presentation/widgets/pharmacy_card.dart';
 
@@ -44,10 +45,10 @@ void main() {
       },
     );
 
-    testWidgets('Affiche le statut Ouverte et les horaires hors garde', (
+    testWidgets('Hors garde : statut calculé depuis les horaires', (
       WidgetTester tester,
     ) async {
-      const pharmacy = Pharmacy(
+      final pharmacy = Pharmacy(
         id: 'test_2',
         name: 'Pharmacie Du Boulevard',
         address: 'Avenue Jean Paul II',
@@ -56,8 +57,40 @@ void main() {
         latitude: 6.37,
         longitude: 2.41,
         isOnDuty: false,
-        dutySchedule: '08h00 - 20h00',
-        services: ['Vaccination', 'Livraison 24h'],
+        dutySchedule: '',
+        openingHours: OpeningHours.fromFirestore({
+          for (final k in OpeningHours.keys) k: OpeningHours.allDay,
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: PharmacyCard(pharmacy: pharmacy)),
+        ),
+      );
+
+      expect(find.text('Ouverte'), findsOneWidget);
+      expect(find.text('24 h/24'), findsOneWidget);
+
+      await tester.tap(find.text('Horaires de la semaine'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lundi'), findsOneWidget);
+      expect(find.text('24 h/24'), findsNWidgets(8));
+    });
+
+    testWidgets('Sans horaires ni garde : horaires non renseignés', (
+      WidgetTester tester,
+    ) async {
+      const pharmacy = Pharmacy(
+        id: 'test_3',
+        name: 'Pharmacie Sans Horaires',
+        address: 'Rue 1',
+        neighborhood: 'Akwa',
+        phoneNumber: '+237 699 00 00 00',
+        latitude: 4.05,
+        longitude: 9.7,
+        isOnDuty: false,
+        dutySchedule: '',
       );
 
       await tester.pumpWidget(
@@ -66,8 +99,8 @@ void main() {
         ),
       );
 
-      expect(find.text('Ouverte'), findsOneWidget);
-      expect(find.text('08h00 - 20h00'), findsOneWidget);
+      expect(find.text('Horaires non renseignés'), findsOneWidget);
+      expect(find.text('Horaires de la semaine'), findsNothing);
     });
   });
 }

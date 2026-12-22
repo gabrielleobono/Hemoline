@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'opening_hours.dart';
+
 class Pharmacy {
   final String id;
   final String name;
@@ -9,7 +11,9 @@ class Pharmacy {
   final String whatsappNumber;
   final double latitude;
   final double longitude;
-  final bool isOpen;
+
+  /// Horaires saisis dans le back-office ; null = non renseignés.
+  final OpeningHours? openingHours;
   final bool isOnDuty;
   final String dutySchedule;
   final DateTime? dutyStart;
@@ -28,7 +32,7 @@ class Pharmacy {
     this.whatsappNumber = '',
     required this.latitude,
     required this.longitude,
-    this.isOpen = false,
+    this.openingHours,
     required this.isOnDuty,
     required this.dutySchedule,
     this.dutyStart,
@@ -46,6 +50,9 @@ class Pharmacy {
     }
     return '${(distanceInMeters! / 1000).toStringAsFixed(1)} km';
   }
+
+  /// Ouverte en ce moment d'après ses horaires (heure du Cameroun).
+  bool get isOpenNow => openingHours?.isOpenAt(DateTime.now()) ?? false;
 
   bool get isCurrentlyOnDuty {
     if (!isOnDuty) return false;
@@ -65,7 +72,7 @@ class Pharmacy {
       whatsappNumber: map['whatsappNumber'] as String? ?? '',
       latitude: (map['latitude'] as num?)?.toDouble() ?? 0.0,
       longitude: (map['longitude'] as num?)?.toDouble() ?? 0.0,
-      isOpen: map['isOpen'] as bool? ?? (map['isOnDuty'] as bool? ?? false),
+      openingHours: OpeningHours.fromFirestore(map['openingHours']),
       isOnDuty: map['isOnDuty'] as bool? ?? false,
       dutySchedule: map['dutySchedule'] as String? ?? '',
       dutyStart: _parseDate(map['dutyStart']),
@@ -89,7 +96,7 @@ class Pharmacy {
       'whatsappNumber': whatsappNumber,
       'latitude': latitude,
       'longitude': longitude,
-      'isOpen': isOpen,
+      'openingHours': openingHours?.toMap(),
       'isOnDuty': isOnDuty,
       'dutySchedule': dutySchedule,
       'dutyStart': dutyStart,
@@ -110,7 +117,7 @@ class Pharmacy {
       whatsappNumber: whatsappNumber,
       latitude: latitude,
       longitude: longitude,
-      isOpen: isOpen,
+      openingHours: openingHours,
       isOnDuty: isOnDuty,
       dutySchedule: dutySchedule,
       dutyStart: dutyStart,
