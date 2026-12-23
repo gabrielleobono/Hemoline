@@ -8,6 +8,7 @@ abstract final class AppPrefs {
   static const _onboardingDoneKey = 'onboarding_done';
   static const _guestCountryKey = 'guest_country';
   static const _guestCityKey = 'guest_city';
+  static const _tourDoneKey = 'tour_done';
 
   /// À appeler une fois au démarrage, avant `runApp`.
   static Future<void> init() async {
@@ -19,6 +20,14 @@ abstract final class AppPrefs {
 
   static Future<void> setOnboardingDone() async {
     await _prefs?.setBool(_onboardingDoneKey, true);
+  }
+
+  /// Tutoriel guidé de l'accueil : montré une seule fois par appareil, à la
+  /// première arrivée sur l'accueil (avec ou sans compte).
+  static bool get tourDone => _prefs?.getBool(_tourDoneKey) ?? false;
+
+  static Future<void> setTourDone() async {
+    await _prefs?.setBool(_tourDoneKey, true);
   }
 
   static String? get guestCountry => _prefs?.getString(_guestCountryKey);
