@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/vital_link_logo.dart';
 import '../../../auth/presentation/account_gate.dart';
+import '../../../onboarding/presentation/app_tour.dart';
 import '../../../pharmacy/data/models/pharmacy.dart';
 import '../../../pharmacy/presentation/providers/pharmacy_provider.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
@@ -59,6 +60,7 @@ class DashboardScreen extends ConsumerWidget {
                   const VitalLinkLogo(size: 36),
                   const Spacer(),
                   _ZonePill(
+                    key: AppTour.zoneKey,
                     city: zone.city,
                     onTap: () => fromProfile
                         ? context.push(AppRoutes.editLocation)
@@ -85,6 +87,7 @@ class DashboardScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: _UrgencyHero(
+                key: AppTour.urgenciesKey,
                 count: alerts?.length,
                 onTap: () => context.go(AppRoutes.emergencies),
               ),
@@ -105,6 +108,7 @@ class DashboardScreen extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _ActionTile(
+                      key: AppTour.scanKey,
                       icon: Icons.document_scanner_rounded,
                       label: 'Scanner',
                       color: _scanColor,
@@ -114,6 +118,7 @@ class DashboardScreen extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _ActionTile(
+                      key: AppTour.alertKey,
                       icon: Icons.add_alert_rounded,
                       label: 'Alerter',
                       color: AppColors.primary,
@@ -163,7 +168,7 @@ class DashboardScreen extends ConsumerWidget {
 }
 
 class _ZonePill extends StatelessWidget {
-  const _ZonePill({required this.city, required this.onTap});
+  const _ZonePill({super.key, required this.city, required this.onTap});
 
   final String city;
   final VoidCallback onTap;
@@ -212,7 +217,7 @@ class _ZonePill extends StatelessWidget {
 
 /// Grande carte rouge : le nombre d'urgences en cours, rien d'autre.
 class _UrgencyHero extends StatelessWidget {
-  const _UrgencyHero({required this.count, required this.onTap});
+  const _UrgencyHero({super.key, required this.count, required this.onTap});
 
   final int? count;
   final VoidCallback onTap;
@@ -383,6 +388,7 @@ class _LiveDotState extends State<_LiveDot>
 
 class _ActionTile extends StatelessWidget {
   const _ActionTile({
+    super.key,
     required this.icon,
     required this.label,
     required this.color,
