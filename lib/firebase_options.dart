@@ -54,7 +54,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyAuXgqNfE1D7963PRSmK_EPI7tukPWM4TM',
-    appId: '1:446238149840:android:acd5c62060a4893ae3a2d5',
+    appId: '1:446238149840:android:905c480249a7951be3a2d5',
     messagingSenderId: '446238149840',
     projectId: 'vitallink-app',
     storageBucket: 'vitallink-app.firebasestorage.app',
