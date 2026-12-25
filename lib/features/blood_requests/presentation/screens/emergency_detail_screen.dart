@@ -8,7 +8,7 @@ import '../../../../core/services/launcher_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/trip.dart';
-import '../../../../core/widgets/hemo_ui.dart';
+import '../../../../core/widgets/nk_ui.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../home/data/models/blood_alert.dart';
 import '../../../home/presentation/providers/blood_alert_provider.dart';
@@ -283,7 +283,7 @@ class _EmergencyDetailBody extends ConsumerWidget {
               ? Row(
                   children: [
                     Expanded(
-                      child: HemoOutlineButton(
+                      child: NkOutlineButton(
                         label: 'Itinéraire',
                         icon: Icons.directions_rounded,
                         onPressed: place == null
@@ -296,7 +296,7 @@ class _EmergencyDetailBody extends ConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: HemoOutlineButton(
+                      child: NkOutlineButton(
                         label: 'Écrire',
                         icon: Icons.chat_bubble_outline_rounded,
                         badge: mine.hasUnreadFor(mine.donorUid),

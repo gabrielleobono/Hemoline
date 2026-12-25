@@ -7,7 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/widgets/hemo_ui.dart';
+import '../../../../core/widgets/nk_ui.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
 import '../../data/staff_application_repository.dart';
 import '../providers/auth_providers.dart';
@@ -99,14 +99,14 @@ class _StaffApplicationScreenState
   @override
   Widget build(BuildContext context) {
     void refresh(String _) => setState(() {});
-    return HemoPage(
+    return NkPage(
       title: 'Je suis soignant',
       subtitle: 'Obtenez le badge vérifié sur vos alertes.',
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_error != null) HemoError(_error!),
-          HemoButton(
+          if (_error != null) NkError(_error!),
+          NkButton(
             label: 'Envoyer mon dossier',
             loading: _submitting,
             onPressed: _complete ? _submit : null,
@@ -114,7 +114,7 @@ class _StaffApplicationScreenState
         ],
       ),
       children: [
-        HemoField(
+        NkField(
           controller: _name,
           hint: 'Nom complet',
           icon: Icons.person_outline_rounded,
@@ -124,7 +124,7 @@ class _StaffApplicationScreenState
           onChanged: refresh,
         ),
         const SizedBox(height: 12),
-        HemoField(
+        NkField(
           controller: _facility,
           hint: 'Établissement',
           icon: Icons.local_hospital_outlined,
@@ -134,7 +134,7 @@ class _StaffApplicationScreenState
           onChanged: refresh,
         ),
         const SizedBox(height: 12),
-        HemoField(
+        NkField(
           controller: _profession,
           hint: 'Fonction',
           icon: Icons.badge_outlined,
@@ -144,7 +144,7 @@ class _StaffApplicationScreenState
           onChanged: refresh,
         ),
         const SizedBox(height: 12),
-        HemoField(
+        NkField(
           controller: _matricule,
           hint: 'Matricule',
           icon: Icons.tag_rounded,
@@ -153,7 +153,7 @@ class _StaffApplicationScreenState
           onChanged: refresh,
         ),
         const SizedBox(height: 20),
-        HemoChoiceCard(
+        NkChoiceCard(
           icon: _document == null
               ? Icons.add_a_photo_outlined
               : Icons.task_alt_rounded,

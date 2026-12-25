@@ -242,8 +242,8 @@ Engagement des donneurs en temps réel :
 ### 1. Installation du projet
 
 
-git clone https://github.com/gabrielleobono/Hemoline.git
-cd Hemoline
+git clone <url-du-depot> nkulsante
+cd nkulsante
 flutter pub get
 
 2. Configuration du scan IA et de Vita (proxy serveur)

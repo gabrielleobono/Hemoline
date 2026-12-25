@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/blood_compatibility.dart';
-import '../../../../core/widgets/hemo_ui.dart';
+import '../../../../core/widgets/nk_ui.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
 import '../widgets/eligibility_quiz.dart';
 
@@ -26,7 +26,7 @@ class _DonorGuideScreenState extends ConsumerState<DonorGuideScreen> {
       ref.watch(donorProfileProvider).value?.bloodGroup ?? '',
     );
 
-    return HemoPage(
+    return NkPage(
       title: 'Guide du donneur',
       body: Column(
         children: [
