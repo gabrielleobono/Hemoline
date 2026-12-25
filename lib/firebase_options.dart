@@ -44,37 +44,35 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCWjp0kMpHgQrlwSZ1J4cjgbujtTtSmfMQ',
-    appId: '1:446238149840:web:a39f63a84aae3e75e3a2d5',
-    messagingSenderId: '446238149840',
-    projectId: 'vitallink-app',
-    authDomain: 'vitallink-app.firebaseapp.com',
-    storageBucket: 'vitallink-app.firebasestorage.app',
+    apiKey: 'AIzaSyCwjbTtmhVcnchu3my9VrA3oMQ1iHtreXY',
+    appId: '1:182704329416:web:7b81bd352a018e18bc0bfd',
+    messagingSenderId: '182704329416',
+    projectId: 'nkulsante-app',
+    authDomain: 'nkulsante-app.firebaseapp.com',
+    storageBucket: 'nkulsante-app.firebasestorage.app',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyAuXgqNfE1D7963PRSmK_EPI7tukPWM4TM',
-    appId: '1:446238149840:android:acd5c62060a4893ae3a2d5',
-    messagingSenderId: '446238149840',
-    projectId: 'vitallink-app',
-    storageBucket: 'vitallink-app.firebasestorage.app',
+    apiKey: 'AIzaSyBjF_yWRKdh_iD_bTYWNpqpcVyH8awtvKQ',
+    appId: '1:182704329416:android:d0c2dfe4c11bae7bbc0bfd',
+    messagingSenderId: '182704329416',
+    projectId: 'nkulsante-app',
+    storageBucket: 'nkulsante-app.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyBdOkjQ2CWbyP1OPugSxnaTjBtohLpGFa4',
-    appId: '1:446238149840:ios:dd0da4a89f9aa2d3e3a2d5',
-    messagingSenderId: '446238149840',
-    projectId: 'vitallink-app',
-    storageBucket: 'vitallink-app.firebasestorage.app',
-    iosBundleId: 'com.vitallink.vitallink',
+    apiKey: 'AIzaSyBvEgCLq5cjG0OmmJiPdeZTWgVKXC02hvI',
+    appId: '1:182704329416:ios:d38081df4c8e8802bc0bfd',
+    messagingSenderId: '182704329416',
+    projectId: 'nkulsante-app',
+    storageBucket: 'nkulsante-app.firebasestorage.app',
+    iosBundleId: 'com.nkulsante.app',
   );
-
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyBdOkjQ2CWbyP1OPugSxnaTjBtohLpGFa4',
-    appId: '1:446238149840:ios:dd0da4a89f9aa2d3e3a2d5',
-    messagingSenderId: '446238149840',
-    projectId: 'vitallink-app',
-    storageBucket: 'vitallink-app.firebasestorage.app',
-    iosBundleId: 'com.vitallink.vitallink',
+    apiKey: 'AIzaSyBvEgCLq5cjG0OmmJiPdeZTWgVKXC02hvI',
+    appId: '1:182704329416:ios:d38081df4c8e8802bc0bfd',
+    messagingSenderId: '182704329416',
+    projectId: 'nkulsante-app',
+    storageBucket: 'nkulsante-app.firebasestorage.app',
+    iosBundleId: 'com.nkulsante.app',
   );
 }

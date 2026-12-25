@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vitallink/core/services/app_prefs.dart';
-import 'package:vitallink/core/widgets/coach_tour.dart';
-import 'package:vitallink/features/onboarding/presentation/app_tour.dart';
+import 'package:nkulsante/core/services/app_prefs.dart';
+import 'package:nkulsante/core/widgets/coach_tour.dart';
+import 'package:nkulsante/features/onboarding/presentation/app_tour.dart';
 
 void main() {
   final first = GlobalKey();

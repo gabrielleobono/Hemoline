@@ -1,103 +1,26 @@
 {
   "project_info": {
-    "project_number": "446238149840",
-    "project_id": "vitallink-app",
-    "storage_bucket": "vitallink-app.firebasestorage.app"
+    "project_number": "182704329416",
+    "project_id": "nkulsante-app",
+    "storage_bucket": "nkulsante-app.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:446238149840:android:acd5c62060a4893ae3a2d5",
+        "mobilesdk_app_id": "1:182704329416:android:d0c2dfe4c11bae7bbc0bfd",
         "android_client_info": {
-          "package_name": "com.hemoline.app"
+          "package_name": "com.nkulsante.app"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "446238149840-kmo2ut485b0dp8718a8hq70iccu3lhl7.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.hemoline.app",
-            "certificate_hash": "e963395d960d91502e8b028ea644bd5326af214e"
-          }
-        },
-        {
-          "client_id": "446238149840-dmltetg5g35ot6epn7l9r16us9hsm733.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAuXgqNfE1D7963PRSmK_EPI7tukPWM4TM"
+          "current_key": "AIzaSyBjF_yWRKdh_iD_bTYWNpqpcVyH8awtvKQ"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "446238149840-dmltetg5g35ot6epn7l9r16us9hsm733.apps.googleusercontent.com",
-              "client_type": 3
-            },
-            {
-              "client_id": "446238149840-pto1m9b6cv2ck9g571j2ga6k5qtpmvmk.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.vitallink.vitallink"
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:446238149840:android:806d821f9554e9a9e3a2d5",
-        "android_client_info": {
-          "package_name": "com.vitallink.vitallink"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "446238149840-ideq64fijs7b4gi24qavcmq38a49bnm2.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.vitallink.vitallink",
-            "certificate_hash": "fc065b9cac1032fc6a5881c633794c2824fc6665"
-          }
-        },
-        {
-          "client_id": "446238149840-s89vemjp55na8e07g76aktfs5hvq1h53.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.vitallink.vitallink",
-            "certificate_hash": "e963395d960d91502e8b028ea644bd5326af214e"
-          }
-        },
-        {
-          "client_id": "446238149840-dmltetg5g35ot6epn7l9r16us9hsm733.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyAuXgqNfE1D7963PRSmK_EPI7tukPWM4TM"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "446238149840-dmltetg5g35ot6epn7l9r16us9hsm733.apps.googleusercontent.com",
-              "client_type": 3
-            },
-            {
-              "client_id": "446238149840-pto1m9b6cv2ck9g571j2ga6k5qtpmvmk.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.vitallink.vitallink"
-              }
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

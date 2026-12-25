@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/widgets/vital_link_logo.dart';
+import '../../../../core/widgets/nkulsante_logo.dart';
 import '../../../auth/presentation/account_gate.dart';
 import '../../../onboarding/presentation/app_tour.dart';
 import '../../../pharmacy/data/models/pharmacy.dart';
@@ -57,7 +57,7 @@ class DashboardScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Row(
                 children: [
-                  const VitalLinkLogo(size: 36),
+                  const NkulSanteLogo(size: 36),
                   const Spacer(),
                   _ZonePill(
                     key: AppTour.zoneKey,

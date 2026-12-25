@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/widgets/hemo_ui.dart';
+import '../../../../core/widgets/nk_ui.dart';
 import '../../../auth/data/datasources/africa_locations.dart';
 import '../providers/profile_providers.dart';
 
@@ -69,14 +69,14 @@ class _EditLocationScreenState extends ConsumerState<EditLocationScreen> {
     final profile = ref.watch(userProfileProvider).asData?.value;
     if (profile != null) _initFrom(profile.country, profile.city);
 
-    return HemoPage(
+    return NkPage(
       title: 'Ma ville',
       subtitle: 'Vous verrez les urgences autour d’elle.',
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_errorMessage != null) HemoError(_errorMessage!),
-          HemoButton(
+          if (_errorMessage != null) NkError(_errorMessage!),
+          NkButton(
             label: 'Enregistrer',
             loading: _isSubmitting,
             onPressed: _changed ? _submit : null,
@@ -110,7 +110,7 @@ class _EditLocationScreenState extends ConsumerState<EditLocationScreen> {
                   runSpacing: 10,
                   children: [
                     for (final city in entry.value)
-                      HemoChip(
+                      NkChip(
                         label: city,
                         selected: _country == entry.key && _city == city,
                         onTap: _isSubmitting

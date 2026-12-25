@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vitallink/features/pharmacy/data/models/opening_hours.dart';
-import 'package:vitallink/features/pharmacy/data/models/pharmacy.dart';
+import 'package:nkulsante/features/pharmacy/data/models/opening_hours.dart';
+import 'package:nkulsante/features/pharmacy/data/models/pharmacy.dart';
 
 /// Heure de Douala (UTC+1) le [day] décembre 2026 ; le 21 est un lundi.
 DateTime douala(int day, int hour, [int minute = 0]) => DateTime.utc(

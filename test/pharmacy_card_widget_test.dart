@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vitallink/features/pharmacy/data/models/opening_hours.dart';
-import 'package:vitallink/features/pharmacy/data/models/pharmacy.dart';
-import 'package:vitallink/features/pharmacy/presentation/widgets/pharmacy_card.dart';
+import 'package:nkulsante/features/pharmacy/data/models/opening_hours.dart';
+import 'package:nkulsante/features/pharmacy/data/models/pharmacy.dart';
+import 'package:nkulsante/features/pharmacy/presentation/widgets/pharmacy_card.dart';
 
 void main() {
   group('PharmacyCard Widget Tests', () {

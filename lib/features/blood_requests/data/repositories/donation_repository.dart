@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../../../../core/api/vitallink_api.dart';
+import '../../../../core/api/nkulsante_api.dart';
 import '../models/chat_message.dart';
 import '../models/donor_response.dart';
 
@@ -25,7 +25,7 @@ enum CreatorNotice {
 /// l'auteur de l'alerte et chaque donneur.
 ///
 /// Les écritures passent par Firestore (règles de sécurité, mode hors ligne).
-/// L'API Hemoline est ensuite appelée pour envoyer la notification push : elle
+/// L'API NkulSanté est ensuite appelée pour envoyer la notification push : elle
 /// relit le document côté serveur, l'app ne lui transmet que des identifiants.
 class DonationRepository {
   DonationRepository(
@@ -33,7 +33,7 @@ class DonationRepository {
     http.Client? client,
     Future<Map<String, String>?> Function()? headersProvider,
   }) : _client = client ?? http.Client(),
-       _headers = headersProvider ?? VitalLinkApi.authHeaders;
+       _headers = headersProvider ?? NkulSanteApi.authHeaders;
 
   final FirebaseFirestore _firestore;
   final http.Client _client;
@@ -182,11 +182,11 @@ class DonationRepository {
     ).doc(donorUid).update({field: FieldValue.serverTimestamp()});
   }
 
-  /// Appel de l'API Hemoline ; renvoie le `status` de la réponse, ou `null`
+  /// Appel de l'API NkulSanté ; renvoie le `status` de la réponse, ou `null`
   /// si l'appel n'a pas abouti (le back-office rattrape les engagements).
   Future<String?> _post(String path) async {
     try {
-      final url = VitalLinkApi.endpoint(path);
+      final url = NkulSanteApi.endpoint(path);
       final headers = await _headers();
       if (url.isEmpty || headers == null) return null;
       final response = await _client

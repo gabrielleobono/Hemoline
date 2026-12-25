@@ -3,8 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:vitallink/features/scan_ai/data/opensource_prescription_scanner.dart';
-import 'package:vitallink/features/scan_ai/data/scan_exception.dart';
+import 'package:nkulsante/features/scan_ai/data/opensource_prescription_scanner.dart';
+import 'package:nkulsante/features/scan_ai/data/scan_exception.dart';
 
 class _FakeClient extends http.BaseClient {
   _FakeClient(this.statusCode, {this.body});
@@ -33,7 +33,7 @@ void main() {
 
   setUp(() async {
     imageFile = File(
-      '${Directory.systemTemp.path}/vitallink_scan_test_${DateTime.now().microsecondsSinceEpoch}.jpg',
+      '${Directory.systemTemp.path}/nkulsante_scan_test_${DateTime.now().microsecondsSinceEpoch}.jpg',
     )..writeAsBytesSync([1, 2, 3]);
   });
 

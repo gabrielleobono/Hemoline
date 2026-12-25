@@ -4,12 +4,12 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-import '../../../core/api/vitallink_api.dart';
+import '../../../core/api/nkulsante_api.dart';
 import '../domain/prescription_scan.dart';
 import '../domain/prescription_scanner.dart';
 import 'scan_exception.dart';
 
-/// Scanner d'ordonnances via le proxy du back-office Hemoline.
+/// Scanner d'ordonnances via le proxy du back-office NkulSanté.
 ///
 /// L'app n'embarque aucune clé : elle envoie la photo au proxy
 /// (`POST /api/v1/scan`) avec le jeton Firebase de l'utilisateur et un jeton
@@ -30,9 +30,9 @@ class OpenSourcePrescriptionScanner implements PrescriptionScanner {
     TokenProvider? idToken,
     TokenProvider? appCheckToken,
   }) : _client = client ?? http.Client(),
-       _endpoint = endpoint ?? VitalLinkApi.endpoint('scan'),
-       _idToken = idToken ?? VitalLinkApi.idToken,
-       _appCheckToken = appCheckToken ?? VitalLinkApi.appCheckToken;
+       _endpoint = endpoint ?? NkulSanteApi.endpoint('scan'),
+       _idToken = idToken ?? NkulSanteApi.idToken,
+       _appCheckToken = appCheckToken ?? NkulSanteApi.appCheckToken;
 
   @override
   Future<PrescriptionScan> scan(File imageFile) async {
@@ -55,7 +55,7 @@ class OpenSourcePrescriptionScanner implements PrescriptionScanner {
       );
     }
 
-    final headers = await VitalLinkApi.authHeaders(
+    final headers = await NkulSanteApi.authHeaders(
       idTokenProvider: _idToken,
       appCheckProvider: _appCheckToken,
     );

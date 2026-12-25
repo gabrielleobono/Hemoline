@@ -10,7 +10,7 @@ import 'local_notifications_service.dart';
 /// Notifications push FCM.
 ///
 /// Le jeton de l'appareil est enregistré dans `users/{uid}.fcmTokens` : c'est
-/// là que le back-office Hemoline le lit pour cibler les donneurs compatibles
+/// là que le back-office NkulSanté le lit pour cibler les donneurs compatibles
 /// d'une zone (alerte sang, annonce). L'envoi est toujours fait côté serveur.
 ///
 /// - app fermée ou en arrière-plan : Android/iOS affichent eux-mêmes la
@@ -131,7 +131,7 @@ abstract final class PushNotificationsService {
         : data['alertId'] as String?;
     if (chat && key == activeConversation) return;
     LocalNotificationsService.show(
-      title: notification.title ?? 'Hemoline',
+      title: notification.title ?? 'NkulSanté',
       body: notification.body ?? '',
       key: key,
       location: locationFor(data),

@@ -7,7 +7,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/services/app_prefs.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
-import '../../../core/widgets/vital_link_logo.dart';
+import '../../../core/widgets/nkulsante_logo.dart';
 
 /// Présentation affichée au tout premier lancement : ce que fait l'app, en
 /// trois écrans d'une phrase chacun. Aucun compte n'est demandé à la fin :
@@ -54,7 +54,7 @@ const _slides = [
     color: Color(0xFF4F46E5),
     icon: Icons.document_scanner_rounded,
     title: 'Scannez\nvotre ordonnance.',
-    subtitle: 'Hemoline trouve vos médicaments près de vous.',
+    subtitle: 'NkulSanté trouve vos médicaments près de vous.',
     chips: [
       (Icons.check_circle_rounded, 'Paracétamol'),
       (Icons.storefront_rounded, '3 pharmacies'),
@@ -109,10 +109,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
               child: Row(
                 children: [
-                  const VitalLinkLogo(size: 30),
+                  const NkulSanteLogo(size: 30),
                   const SizedBox(width: 10),
                   Text(
-                    'Hemoline',
+                    'NkulSanté',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,

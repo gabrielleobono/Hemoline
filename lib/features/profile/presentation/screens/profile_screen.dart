@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../../../../core/api/vitallink_api.dart';
+import '../../../../core/api/nkulsante_api.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/services/launcher_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -112,7 +112,7 @@ class _ProfileBody extends ConsumerWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Hemoline',
+                  'NkulSanté',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
@@ -149,7 +149,7 @@ class _ProfileBody extends ConsumerWidget {
       },
     );
     if (path == null || !context.mounted) return;
-    final url = VitalLinkApi.sitePage(path);
+    final url = NkulSanteApi.sitePage(path);
     if (url.isEmpty || !await LauncherService.openWebPage(url)) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -387,7 +387,7 @@ class _ProfileBody extends ConsumerWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          user?.displayName ?? 'Utilisateur Hemoline',
+                          user?.displayName ?? 'Utilisateur NkulSanté',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

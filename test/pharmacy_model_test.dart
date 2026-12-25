@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vitallink/features/pharmacy/data/models/pharmacy.dart';
+import 'package:nkulsante/features/pharmacy/data/models/pharmacy.dart';
 
 void main() {
   group('Pharmacy Model Tests', () {

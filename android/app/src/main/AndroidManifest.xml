@@ -20,7 +20,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove"/>
 
     <application
-        android:label="Hemoline"
+        android:label="NkulSanté"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <service android:name="com.baseflow.geolocator.GeolocatorLocationService" tools:node="remove"/>

@@ -23,7 +23,7 @@ class UserProfileModel extends UserProfile {
   ) {
     return UserProfileModel(
       uid: uid,
-      displayName: data['displayName'] as String? ?? 'Utilisateur Hemoline',
+      displayName: data['displayName'] as String? ?? 'Utilisateur NkulSanté',
       email: data['email'] as String? ?? '',
       phone: data['phone'] as String? ?? '',
       country: data['country'] as String? ?? '',

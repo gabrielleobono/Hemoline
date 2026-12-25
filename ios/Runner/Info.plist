@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Hemoline</string>
+	<string>NkulSanté</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Hemoline</string>
+	<string>NkulSanté</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -27,11 +27,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Hemoline a besoin de l'appareil photo pour scanner votre ordonnance.</string>
+	<string>NkulSanté a besoin de l'appareil photo pour scanner votre ordonnance.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Hemoline a besoin d'accéder à vos photos pour importer une ordonnance depuis la galerie.</string>
+	<string>NkulSanté a besoin d'accéder à vos photos pour importer une ordonnance depuis la galerie.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Hemoline utilise votre position pour trouver les pharmacies de garde et les urgences sanguines les plus proches.</string>
+	<string>NkulSanté utilise votre position pour trouver les pharmacies de garde et les urgences sanguines les plus proches.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

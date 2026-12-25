@@ -30,7 +30,7 @@ if (buildsStoreArtifact && !hasReleaseKey) {
 }
 
 android {
-    namespace = "com.hemoline.app"
+    namespace = "com.nkulsante.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -44,7 +44,7 @@ android {
     defaultConfig {
         // Identifiant définitif : enregistré dans Firebase (google-services.json)
         // et figé par Google Play dès la première publication.
-        applicationId = "com.hemoline.app"
+        applicationId = "com.nkulsante.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

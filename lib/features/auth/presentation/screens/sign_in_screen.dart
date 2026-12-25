@@ -10,12 +10,12 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../account_gate.dart';
 import '../providers/auth_providers.dart';
-import '../../../../core/api/vitallink_api.dart';
+import '../../../../core/api/nkulsante_api.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/services/launcher_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/widgets/vital_link_logo.dart';
+import '../../../../core/widgets/nkulsante_logo.dart';
 
 /// Écran de connexion, ouvert uniquement quand une action demande un compte.
 /// Un logo, deux titres, une phrase qui dit pourquoi, un seul bouton.
@@ -49,7 +49,7 @@ class SignInScreen extends ConsumerStatefulWidget {
   ),
   AccountReason.profile || AccountReason.general => (
     'Devenez donneur',
-    'Rejoignez le réseau Hemoline',
+    'Rejoignez le réseau NkulSanté',
     'Recevez les alertes de votre groupe sanguin quand un hôpital proche a '
         'besoin de vous.',
   ),
@@ -72,7 +72,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   }
 
   Future<void> _openSitePage(String path) async {
-    final url = VitalLinkApi.sitePage(path);
+    final url = NkulSanteApi.sitePage(path);
     if (url.isEmpty || !await LauncherService.openWebPage(url)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -141,7 +141,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         case 'network-request-failed':
           return 'Pas de connexion internet. Réessayez quand le réseau revient.';
         case 'user-disabled':
-          return 'Ce compte a été désactivé. Contactez le support Hemoline.';
+          return 'Ce compte a été désactivé. Contactez le support NkulSanté.';
         case 'account-exists-with-different-credential':
           return 'Cette adresse est déjà liée à un autre mode de connexion.';
       }
@@ -193,7 +193,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   ),
                 ),
                 const Spacer(flex: 2),
-                const VitalLinkLogo(size: 72),
+                const NkulSanteLogo(size: 72),
                 const SizedBox(height: 32),
                 Text(
                   title,
