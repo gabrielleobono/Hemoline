@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 
-import '../../../core/api/vitallink_api.dart';
+import '../../../core/api/nkulsante_api.dart';
 
 class StaffApplication {
   const StaffApplication({
@@ -48,7 +48,7 @@ class StaffApplicationRepository {
     Future<Map<String, String>?> Function()? headersProvider,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _client = client ?? http.Client(),
-       _headers = headersProvider ?? VitalLinkApi.authHeaders;
+       _headers = headersProvider ?? NkulSanteApi.authHeaders;
 
   final FirebaseFirestore _firestore;
   final http.Client _client;
@@ -88,14 +88,14 @@ class StaffApplicationRepository {
     });
   }
 
-  /// Le justificatif est envoyé au back-office Hemoline (disque privé du
+  /// Le justificatif est envoyé au back-office NkulSanté (disque privé du
   /// serveur), pas à Firebase Storage : l'API vérifie le jeton de
   /// l'utilisateur et le type réel du fichier.
   Future<void> _uploadDocument(File document) async {
-    final url = VitalLinkApi.endpoint('staff-documents');
+    final url = NkulSanteApi.endpoint('staff-documents');
     final headers = await _headers();
     if (url.isEmpty || headers == null) {
-      throw StateError('API Hemoline indisponible ou utilisateur déconnecté.');
+      throw StateError('API NkulSanté indisponible ou utilisateur déconnecté.');
     }
     final response = await _client
         .post(

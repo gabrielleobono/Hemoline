@@ -1,4 +1,4 @@
-### Hemoline 🩸
+### NkulSanté 🩸
 
     Application mobile citoyenne facilitant l'accès d'urgence au sang et aux médicaments essentiels en Afrique francophone.
     Projet Capstone développé dans le cadre du FlutterFire Summer Camp (FFCS 2026) — Aligné sur l'ODD 3 (Bonne santé et bien-être).
@@ -7,7 +7,7 @@
 
 Dans de nombreuses métropoles africaines (Douala, Yaoundé, Kinshasa, Cotonou, Bujumbura, Dakar, Abidjan, Lomé…), le temps perdu à chercher une poche de sang compatible ou une pharmacie de garde ouverte la nuit coûte des vies.
 
-Hemoline fédère demandeurs, donneurs bénévoles, hôpitaux et officines avec trois règles non négociables :
+NkulSanté fédère demandeurs, donneurs bénévoles, hôpitaux et officines avec trois règles non négociables :
 
     Zéro donnée inventée : Aucune structure fictive, aucun faux stock. Données réelles, vérifiées et sourcées.
     Protection stricte des données médicales : Aucune donnée nominative de patient n'est stockée ni publiée dans les alertes de sang.
@@ -93,7 +93,7 @@ lib/
 │   ├── services/           # Services système natifs (GPS, WhatsApp, appels tel:)
 │   ├── theme/              # Couleurs et thèmes
 │   ├── utils/              # blood_compatibility.dart (matrice de compatibilité)
-│   └── widgets/            # vital_link_logo.dart et composants réutilisables
+│   └── widgets/            # nkulsante_logo.dart et composants réutilisables
 │
 ├── features/
 │   ├── auth/               # Connexion Google, mode invité et référentiel AfricaLocations
@@ -224,7 +224,7 @@ Engagement des donneurs en temps réel :
 ###  Sécurité & Règles Firestore (firestore.rules)
 
     Anonymat médical strict : Tout document d'alerte contenant des informations nominatives de patient (patientName, patientFullName) est systématiquement rejeté à l'écriture.
-    Rôles verrouillés : Inscription cliente obligatoirement fixée sur role == 'citizen' avec verified == false. Seul un administrateur (back-office Hemoline, Admin SDK) peut passer un compte en medical_staff ou pharmacist et le vérifier. Les alertes d'un soignant vérifié portent le badge « Alerte médicale vérifiée » ; aucune saisie de code dans l'app.
+    Rôles verrouillés : Inscription cliente obligatoirement fixée sur role == 'citizen' avec verified == false. Seul un administrateur (back-office NkulSanté, Admin SDK) peut passer un compte en medical_staff ou pharmacist et le vérifier. Les alertes d'un soignant vérifié portent le badge « Alerte médicale vérifiée » ; aucune saisie de code dans l'app.
     Signalements : un compte Google (pas un invité) peut signaler une alerte une seule fois (collection alertReports, création seule, motif parmi fake / wrong_info / abuse / other). Personne ne peut les relire côté app : la modération se fait dans le back-office (menu « Signalements »), qui permet d'examiner l'alerte, de l'annuler ou de classer les signalements sans suite.
     Intégrité des annuaires : Interdiction totale des écritures clientes directes sur hospitals et pharmacies en production (allow write: if false;). L'alimentation des structures de référence passe par le script de seed.
 
@@ -250,24 +250,24 @@ flutter pub get
 
 Le scanner n'utilise aucun fournisseur payant et ne simule aucun résultat. Il s'appuie sur un modèle de vision open source auto-hébergé (par exemple Qwen2.5-VL via Ollama ou vLLM, format OpenAI Chat Completions).
 
-**L'application n'embarque aucune clé.** Elle appelle l'API du back-office Hemoline (`VitalLink-admin`), qui seul connaît l'adresse et la clé des modèles :
+**L'application n'embarque aucune clé.** Elle appelle l'API du back-office NkulSanté (`NkulSante-admin`), qui seul connaît l'adresse et la clé des modèles :
 
 - `POST /api/v1/scan` : la photo de l'ordonnance ; le serveur ajoute le prompt, le modèle et la clé ;
 - `POST /api/v1/vita` : les réactions de Vita pendant le quiz (seul le type de réaction est envoyé, jamais un prompt libre).
 
 Chaque appel porte le jeton d'identité Firebase de l'utilisateur et un jeton **App Check**. Le serveur applique aussi des quotas par utilisateur. La photo n'est ni stockée ni journalisée.
 
-Par défaut, l'application vise le back-end de production (`https://vitallink-169-58-213-192.sslip.io/api/v1`). Pour viser un autre serveur (local, préproduction) :
+Par défaut, l'application vise le back-end de production (`https://nkulsante-169-58-213-192.sslip.io/api/v1`). Pour viser un autre serveur (local, préproduction) :
 
 ```bash
-flutter run --dart-define=VITALLINK_API_URL=https://admin.votre-domaine.example/api/v1
+flutter run --dart-define=NKULSANTE_API_URL=https://admin.votre-domaine.example/api/v1
 ```
 
 Côté serveur (`.env` du back-office) : `SCAN_UPSTREAM_URL`, `SCAN_UPSTREAM_KEY`, `SCAN_MODEL`, `AI_UPSTREAM_URL`, `AI_UPSTREAM_KEY`, `AI_TEXT_MODEL`.
 
 App Check : en debug, l'app utilise le fournisseur de débogage (jeton affiché dans les logs, à déclarer dans Console Firebase → App Check). En release, Play Integrity (Android) et App Attest / DeviceCheck (iOS).
 
-Le scan est refusé si `VITALLINK_API_URL` est vidé explicitement : aucun médicament, pourcentage ou résultat de démonstration n'est inventé.
+Le scan est refusé si `NKULSANTE_API_URL` est vidé explicitement : aucun médicament, pourcentage ou résultat de démonstration n'est inventé.
 
 Après validation humaine, la liste des médicaments est transmise à l'écran des pharmacies uniquement pour préparer la demande de contact. Les pharmacies sont filtrées par zone et par proximité (rayon par défaut de 10 km lorsque la position est disponible), selon leur statut ouvert/de garde. L'application ne prétend pas connaître les stocks et ne filtre pas les officines sur un médicament.
 

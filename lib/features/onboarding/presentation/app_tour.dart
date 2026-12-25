@@ -40,7 +40,7 @@ abstract final class AppTour {
       target: scanKey,
       title: 'Scanner une ordonnance',
       body:
-          'Prenez-la en photo : Hemoline lit vos médicaments et vous '
+          'Prenez-la en photo : NkulSanté lit vos médicaments et vous '
           'oriente vers les pharmacies.',
     ),
     CoachStep(

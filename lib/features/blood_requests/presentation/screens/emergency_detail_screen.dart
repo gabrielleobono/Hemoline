@@ -64,14 +64,14 @@ class _EmergencyDetailBody extends ConsumerWidget {
 
   void _share() {
     final text =
-        '🚨 URGENCE SANG - Hemoline 🚨\n\n'
+        '🚨 URGENCE SANG - NkulSanté 🚨\n\n'
         'Besoin urgent de ${alert.units} poche(s) de sang groupe [${alert.recipientBloodGroup}] !\n'
         '🏥 Établissement : ${alert.hospitalName}\n'
         '📍 Quartier / Ville : ${alert.district}\n'
         '🏢 Service : ${alert.serviceInfo}\n'
         '🏷️ Code Alerte : #${alert.shortCode}\n\n'
         'Si vous êtes du groupe ${alert.recipientBloodGroup} ou compatible, votre don peut sauver une vie dès maintenant !\n'
-        '📲 Ouvrez l\'application Hemoline pour vous engager ou rendez-vous directement à l\'accueil des urgences.';
+        '📲 Ouvrez l\'application NkulSanté pour vous engager ou rendez-vous directement à l\'accueil des urgences.';
 
     // ignore: deprecated_member_use
     Share.share(

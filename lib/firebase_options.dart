@@ -66,7 +66,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '446238149840',
     projectId: 'vitallink-app',
     storageBucket: 'vitallink-app.firebasestorage.app',
-    iosBundleId: 'com.vitallink.vitallink',
+    iosBundleId: 'com.nkulsante.app',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
@@ -75,6 +75,6 @@ class DefaultFirebaseOptions {
     messagingSenderId: '446238149840',
     projectId: 'vitallink-app',
     storageBucket: 'vitallink-app.firebasestorage.app',
-    iosBundleId: 'com.vitallink.vitallink',
+    iosBundleId: 'com.nkulsante.app',
   );
 }

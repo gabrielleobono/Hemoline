@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
-/// Logo officiel Hemoline extrait fidèlement de la maquette Figma :
+/// Logo officiel NkulSanté extrait fidèlement de la maquette Figma :
 /// Conteneur rouge arrondi, goutte blanche pointée et croix rouge médicale centrée.
-class VitalLinkLogo extends StatelessWidget {
+class NkulSanteLogo extends StatelessWidget {
   final double size;
 
-  const VitalLinkLogo({super.key, this.size = 42});
+  const NkulSanteLogo({super.key, this.size = 42});
 
   @override
   Widget build(BuildContext context) {
@@ -19,16 +19,16 @@ class VitalLinkLogo extends StatelessWidget {
       ),
       child: CustomPaint(
         size: Size(size, size),
-        painter: _FigmaVitalLinkLogoPainter(crossColor: AppColors.primary),
+        painter: _FigmaNkulSanteLogoPainter(crossColor: AppColors.primary),
       ),
     );
   }
 }
 
-class _FigmaVitalLinkLogoPainter extends CustomPainter {
+class _FigmaNkulSanteLogoPainter extends CustomPainter {
   final Color crossColor;
 
-  const _FigmaVitalLinkLogoPainter({required this.crossColor});
+  const _FigmaNkulSanteLogoPainter({required this.crossColor});
 
   @override
   void paint(Canvas canvas, Size size) {

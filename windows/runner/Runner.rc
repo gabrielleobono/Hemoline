@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.vitallink" "\0"
-            VALUE "FileDescription", "Hemoline" "\0"
+            VALUE "CompanyName", "com.nkulsante" "\0"
+            VALUE "FileDescription", "NkulSante" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "vitallink" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.vitallink. All rights reserved." "\0"
-            VALUE "OriginalFilename", "vitallink.exe" "\0"
-            VALUE "ProductName", "Hemoline" "\0"
+            VALUE "InternalName", "nkulsante" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.nkulsante. All rights reserved." "\0"
+            VALUE "OriginalFilename", "nkulsante.exe" "\0"
+            VALUE "ProductName", "NkulSante" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

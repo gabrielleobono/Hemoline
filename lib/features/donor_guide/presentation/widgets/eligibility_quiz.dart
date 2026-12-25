@@ -412,7 +412,7 @@ class _EligibilityQuizState extends State<EligibilityQuiz> {
   }
 }
 
-/// Avatar de "Vita" dans la conversation — reprend l'icône Hemoline
+/// Avatar de "Vita" dans la conversation — reprend l'icône NkulSanté
 /// utilisée partout dans l'app (splash, profil, dashboard).
 class _VitaAvatar extends StatelessWidget {
   const _VitaAvatar();

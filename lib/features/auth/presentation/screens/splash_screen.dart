@@ -5,7 +5,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/services/app_prefs.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/widgets/vital_link_logo.dart';
+import '../../../../core/widgets/nkulsante_logo.dart';
 
 /// Écran de lancement : la marque, rien d'autre. Ouvre la présentation au
 /// tout premier lancement, l'accueil ensuite — jamais la connexion.
@@ -61,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen>
               scale: Tween(begin: 0.6, end: 1.0).animate(logo),
               child: FadeTransition(
                 opacity: logo,
-                child: const VitalLinkLogo(size: 88),
+                child: const NkulSanteLogo(size: 88),
               ),
             ),
             const SizedBox(height: 20),

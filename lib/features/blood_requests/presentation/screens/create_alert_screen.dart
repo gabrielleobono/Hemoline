@@ -451,7 +451,7 @@ class _Label extends StatelessWidget {
 }
 
 /// Une ligne : quel badge portera l'alerte. Le statut « soignant vérifié »
-/// est attribué par l'équipe Hemoline depuis le back-office.
+/// est attribué par l'équipe NkulSanté depuis le back-office.
 class _BadgeLine extends StatelessWidget {
   const _BadgeLine({required this.profile, required this.hospitalCustom});
 

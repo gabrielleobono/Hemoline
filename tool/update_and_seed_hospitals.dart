@@ -9,7 +9,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:vitallink/firebase_options.dart';
+import 'package:nkulsante/firebase_options.dart';
 
 String? _regionFor(String city) {
   final text = city.toLowerCase();

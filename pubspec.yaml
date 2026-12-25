@@ -1,5 +1,5 @@
-name: vitallink
-description: "Hemoline : alertes de besoin en sang, donneurs compatibles et pharmacies de garde."
+name: nkulsante
+description: "NkulSanté : alertes de besoin en sang, donneurs compatibles et pharmacies de garde."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -58,7 +58,7 @@ flutter:
   assets:
     - assets/icons/app_icon.png
 
-  # Archivo : meme police que le site hemoline (licence OFL, assets/fonts/OFL.txt)
+  # Archivo : meme police que le site NkulSanté (licence OFL, assets/fonts/OFL.txt)
   fonts:
     - family: Archivo
       fonts:

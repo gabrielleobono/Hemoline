@@ -1,5 +1,5 @@
 // ignore_for_file: avoid_print
-// Script de seed multi-pays pour Hemoline (FFCS 2026) — version corrigée.
+// Script de seed multi-pays pour NkulSanté (FFCS 2026) — version corrigée.
 // Couvre les 4 pays de l'équipe : Cameroun, Bénin, Burundi, RD Congo.
 //
 // Corrections par rapport à la version d'origine :
@@ -21,7 +21,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
-import 'package:vitallink/firebase_options.dart';
+import 'package:nkulsante/firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,13 +39,13 @@ Future<void> main() async {
 
   final firestore = FirebaseFirestore.instance;
 
-  print('=== Démarrage du Seed Hemoline Multi-Pays ===');
+  print('=== Démarrage du Seed NkulSanté Multi-Pays ===');
 
   await _seedHospitals(firestore);
   await _seedPharmacies(firestore);
   await _seedTestAlerts(firestore, user.uid);
 
-  print('=== Seed Hemoline terminé avec succès ===');
+  print('=== Seed NkulSanté terminé avec succès ===');
 }
 
 /// 1. HÔPITAUX DE RÉFÉRENCE (4 PAYS)
