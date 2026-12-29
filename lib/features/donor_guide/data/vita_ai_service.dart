@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../../../core/api/nkulsante_api.dart';
+import '../../../core/api/nkulsave_api.dart';
 
 /// Donne à Vita des réactions générées par un modèle open source pendant le quiz.
 ///
@@ -21,7 +21,7 @@ class VitaAiService {
     TokenProvider? idToken,
     TokenProvider? appCheckToken,
   }) : _client = client ?? http.Client(),
-       _endpoint = endpoint ?? NkulSanteApi.endpoint('vita'),
+       _endpoint = endpoint ?? NkulSaveApi.endpoint('vita'),
        _idTokenProvider = idToken,
        _appCheckTokenProvider = appCheckToken;
 
@@ -33,7 +33,7 @@ class VitaAiService {
   Future<String?> _react(Map<String, String> payload) async {
     if (_endpoint.isEmpty) return null;
     try {
-      final headers = await NkulSanteApi.authHeaders(
+      final headers = await NkulSaveApi.authHeaders(
         idTokenProvider: _idTokenProvider,
         appCheckProvider: _appCheckTokenProvider,
       );

@@ -175,7 +175,7 @@ class _StaffApplicationScreenState
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Visible uniquement par l’équipe NkulSanté.',
+                'Visible uniquement par l’équipe NkulSave.',
                 style: TextStyle(
                   fontSize: 14,
                   color: context.palette.textSecondary,

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
-/// Logo officiel NkulSanté extrait fidèlement de la maquette Figma :
+/// Logo officiel NkulSave extrait fidèlement de la maquette Figma :
 /// Conteneur rouge arrondi, goutte blanche pointée et croix rouge médicale centrée.
-class NkulSanteLogo extends StatelessWidget {
+class NkulSaveLogo extends StatelessWidget {
   final double size;
 
-  const NkulSanteLogo({super.key, this.size = 42});
+  const NkulSaveLogo({super.key, this.size = 42});
 
   @override
   Widget build(BuildContext context) {
@@ -19,16 +19,16 @@ class NkulSanteLogo extends StatelessWidget {
       ),
       child: CustomPaint(
         size: Size(size, size),
-        painter: _FigmaNkulSanteLogoPainter(crossColor: AppColors.primary),
+        painter: _FigmaNkulSaveLogoPainter(crossColor: AppColors.primary),
       ),
     );
   }
 }
 
-class _FigmaNkulSanteLogoPainter extends CustomPainter {
+class _FigmaNkulSaveLogoPainter extends CustomPainter {
   final Color crossColor;
 
-  const _FigmaNkulSanteLogoPainter({required this.crossColor});
+  const _FigmaNkulSaveLogoPainter({required this.crossColor});
 
   @override
   void paint(Canvas canvas, Size size) {

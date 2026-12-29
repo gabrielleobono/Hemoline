@@ -44,35 +44,35 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCwjbTtmhVcnchu3my9VrA3oMQ1iHtreXY',
-    appId: '1:182704329416:web:7b81bd352a018e18bc0bfd',
-    messagingSenderId: '182704329416',
-    projectId: 'nkulsante-app',
-    authDomain: 'nkulsante-app.firebaseapp.com',
-    storageBucket: 'nkulsante-app.firebasestorage.app',
+    apiKey: 'AIzaSyCih-DVjHsJPo5kNkS8ohd5z-a2gBxteD4',
+    appId: '1:895372479344:web:2ff366d3f10df96447ddb5',
+    messagingSenderId: '895372479344',
+    projectId: 'nkulsave-app',
+    authDomain: 'nkulsave-app.firebaseapp.com',
+    storageBucket: 'nkulsave-app.firebasestorage.app',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBjF_yWRKdh_iD_bTYWNpqpcVyH8awtvKQ',
-    appId: '1:182704329416:android:d0c2dfe4c11bae7bbc0bfd',
-    messagingSenderId: '182704329416',
-    projectId: 'nkulsante-app',
-    storageBucket: 'nkulsante-app.firebasestorage.app',
+    apiKey: 'AIzaSyDhaiNAFBdOmMeuK1i90oUq-KtbTq1fXRg',
+    appId: '1:895372479344:android:594b7ccb150d9d0447ddb5',
+    messagingSenderId: '895372479344',
+    projectId: 'nkulsave-app',
+    storageBucket: 'nkulsave-app.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyBvEgCLq5cjG0OmmJiPdeZTWgVKXC02hvI',
-    appId: '1:182704329416:ios:d38081df4c8e8802bc0bfd',
-    messagingSenderId: '182704329416',
-    projectId: 'nkulsante-app',
-    storageBucket: 'nkulsante-app.firebasestorage.app',
-    iosBundleId: 'com.nkulsante.app',
+    apiKey: 'AIzaSyA3axJY8Omg3q-7tDGuWwuHoIoP5OgkZZA',
+    appId: '1:895372479344:ios:053336601dc8046047ddb5',
+    messagingSenderId: '895372479344',
+    projectId: 'nkulsave-app',
+    storageBucket: 'nkulsave-app.firebasestorage.app',
+    iosBundleId: 'com.nkulsave.app',
   );
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyBvEgCLq5cjG0OmmJiPdeZTWgVKXC02hvI',
-    appId: '1:182704329416:ios:d38081df4c8e8802bc0bfd',
-    messagingSenderId: '182704329416',
-    projectId: 'nkulsante-app',
-    storageBucket: 'nkulsante-app.firebasestorage.app',
-    iosBundleId: 'com.nkulsante.app',
+    apiKey: 'AIzaSyA3axJY8Omg3q-7tDGuWwuHoIoP5OgkZZA',
+    appId: '1:895372479344:ios:053336601dc8046047ddb5',
+    messagingSenderId: '895372479344',
+    projectId: 'nkulsave-app',
+    storageBucket: 'nkulsave-app.firebasestorage.app',
+    iosBundleId: 'com.nkulsave.app',
   );
 }

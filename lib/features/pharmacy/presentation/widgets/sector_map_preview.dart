@@ -95,7 +95,7 @@ class SectorMapPreview extends ConsumerWidget {
                   TileLayer(
                     urlTemplate:
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.nkulsante.app',
+                    userAgentPackageName: 'com.nkulsave.app',
                   ),
                   MarkerLayer(
                     markers: [

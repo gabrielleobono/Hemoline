@@ -1,26 +1,59 @@
 {
   "project_info": {
-    "project_number": "182704329416",
-    "project_id": "nkulsante-app",
-    "storage_bucket": "nkulsante-app.firebasestorage.app"
+    "project_number": "895372479344",
+    "project_id": "nkulsave-app",
+    "storage_bucket": "nkulsave-app.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:182704329416:android:d0c2dfe4c11bae7bbc0bfd",
+        "mobilesdk_app_id": "1:895372479344:android:594b7ccb150d9d0447ddb5",
         "android_client_info": {
-          "package_name": "com.nkulsante.app"
+          "package_name": "com.nkulsave.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "895372479344-7ucc8rpfrfcv9gtt4tlksp4114tdcn81.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nkulsave.app",
+            "certificate_hash": "fc065b9cac1032fc6a5881c633794c2824fc6665"
+          }
+        },
+        {
+          "client_id": "895372479344-h2gnvi07aqhjfd29ltppf7j5ajuqolj1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nkulsave.app",
+            "certificate_hash": "e963395d960d91502e8b028ea644bd5326af214e"
+          }
+        },
+        {
+          "client_id": "895372479344-3a7bsq4f0kq7g4nbjtotctfnd828tf49.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyBjF_yWRKdh_iD_bTYWNpqpcVyH8awtvKQ"
+          "current_key": "AIzaSyDhaiNAFBdOmMeuK1i90oUq-KtbTq1fXRg"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "895372479344-3a7bsq4f0kq7g4nbjtotctfnd828tf49.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "895372479344-qp99i2mhuln373lg1nojpjfqs8g8dc18.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.nkulsave.app"
+              }
+            }
+          ]
         }
       }
     }

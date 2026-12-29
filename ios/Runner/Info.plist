@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>NkulSanté</string>
+	<string>NkulSave</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>NkulSanté</string>
+	<string>NkulSave</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -27,11 +27,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>NkulSanté a besoin de l'appareil photo pour scanner votre ordonnance.</string>
+	<string>NkulSave a besoin de l'appareil photo pour scanner votre ordonnance.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>NkulSanté a besoin d'accéder à vos photos pour importer une ordonnance depuis la galerie.</string>
+	<string>NkulSave a besoin d'accéder à vos photos pour importer une ordonnance depuis la galerie.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>NkulSanté utilise votre position pour trouver les pharmacies de garde et les urgences sanguines les plus proches.</string>
+	<string>NkulSave utilise votre position pour trouver les pharmacies de garde et les urgences sanguines les plus proches.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
