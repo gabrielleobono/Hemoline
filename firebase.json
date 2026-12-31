@@ -1,5 +1,6 @@
 {
   "firestore": {
+    "location": "eur3",
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
@@ -7,19 +8,19 @@
     "platforms": {
       "android": {
         "default": {
-          "projectId": "vitallink-app",
-          "appId": "1:446238149840:android:806d821f9554e9a9e3a2d5",
+          "projectId": "nkulsave-app",
+          "appId": "1:895372479344:android:594b7ccb150d9d0447ddb5",
           "fileOutput": "android/app/google-services.json"
         }
       },
       "dart": {
         "lib/firebase_options.dart": {
-          "projectId": "vitallink-app",
+          "projectId": "nkulsave-app",
           "configurations": {
-            "android": "1:446238149840:android:806d821f9554e9a9e3a2d5",
-            "ios": "1:446238149840:ios:dd0da4a89f9aa2d3e3a2d5",
-            "macos": "1:446238149840:ios:dd0da4a89f9aa2d3e3a2d5",
-            "web": "1:446238149840:web:a39f63a84aae3e75e3a2d5"
+            "android": "1:895372479344:android:594b7ccb150d9d0447ddb5",
+            "ios": "1:895372479344:ios:053336601dc8046047ddb5",
+            "macos": "1:895372479344:ios:053336601dc8046047ddb5",
+            "web": "1:895372479344:web:2ff366d3f10df96447ddb5"
           }
         }
       }

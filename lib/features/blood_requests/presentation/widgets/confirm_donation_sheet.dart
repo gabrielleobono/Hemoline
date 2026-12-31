@@ -10,7 +10,7 @@ import '../../../../core/services/launcher_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/trip.dart';
-import '../../../../core/widgets/hemo_ui.dart';
+import '../../../../core/widgets/nk_ui.dart';
 import '../../../auth/presentation/account_gate.dart';
 import '../../../home/data/models/blood_alert.dart';
 import '../../../pharmacy/presentation/providers/pharmacy_provider.dart';
@@ -355,8 +355,8 @@ class _ConfirmView extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 24),
-        if (error != null) HemoError(error!),
-        HemoButton(
+        if (error != null) NkError(error!),
+        NkButton(
           label: 'Oui, je pars donner',
           loading: submitting,
           onPressed: blocker == null ? onConfirm : null,
@@ -498,14 +498,14 @@ class _DoneView extends StatelessWidget {
         ),
         const SizedBox(height: 28),
         if (onDirections != null) ...[
-          HemoButton(
+          NkButton(
             label: 'Itinéraire',
             icon: Icons.directions_rounded,
             onPressed: onDirections,
           ),
           const SizedBox(height: 12),
         ],
-        HemoOutlineButton(
+        NkOutlineButton(
           label: 'Écrire à l’auteur',
           icon: Icons.chat_bubble_outline_rounded,
           onPressed: onChat,

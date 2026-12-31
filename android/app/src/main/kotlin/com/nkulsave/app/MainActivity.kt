@@ -1,4 +1,4 @@
-package com.hemoline.app
+package com.nkulsave.app
 
 import io.flutter.embedding.android.FlutterActivity
 

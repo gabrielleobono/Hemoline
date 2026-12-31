@@ -11,8 +11,8 @@ import '../theme/app_palette.dart';
 
 /// Page secondaire : flèche retour discrète, grand titre, sous-titre court,
 /// contenu, et un bouton principal fixé en bas si [bottom] est fourni.
-class HemoPage extends StatelessWidget {
-  const HemoPage({
+class NkPage extends StatelessWidget {
+  const NkPage({
     super.key,
     required this.title,
     this.subtitle,
@@ -38,7 +38,7 @@ class HemoPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final header = HemoHeader(
+    final header = NkHeader(
       title: title,
       subtitle: subtitle,
       trailing: trailing,
@@ -89,8 +89,8 @@ class HemoPage extends StatelessWidget {
   }
 }
 
-class HemoHeader extends StatelessWidget {
-  const HemoHeader({
+class NkHeader extends StatelessWidget {
+  const NkHeader({
     super.key,
     required this.title,
     this.subtitle,
@@ -138,8 +138,8 @@ class HemoHeader extends StatelessWidget {
 }
 
 /// Intitulé de section.
-class HemoLabel extends StatelessWidget {
-  const HemoLabel(this.text, {super.key});
+class NkLabel extends StatelessWidget {
+  const NkLabel(this.text, {super.key});
 
   final String text;
 
@@ -160,8 +160,8 @@ class HemoLabel extends StatelessWidget {
 }
 
 /// Bouton principal plein (58 px), avec état de chargement.
-class HemoButton extends StatelessWidget {
-  const HemoButton({
+class NkButton extends StatelessWidget {
+  const NkButton({
     super.key,
     required this.label,
     required this.onPressed,
@@ -215,9 +215,9 @@ class HemoButton extends StatelessWidget {
   }
 }
 
-/// Bouton secondaire (contour), même gabarit que [HemoButton].
-class HemoOutlineButton extends StatelessWidget {
-  const HemoOutlineButton({
+/// Bouton secondaire (contour), même gabarit que [NkButton].
+class NkOutlineButton extends StatelessWidget {
+  const NkOutlineButton({
     super.key,
     required this.label,
     required this.onPressed,
@@ -269,8 +269,8 @@ class HemoOutlineButton extends StatelessWidget {
 }
 
 /// Message d'erreur court, centré, au-dessus du bouton principal.
-class HemoError extends StatelessWidget {
-  const HemoError(this.message, {super.key});
+class NkError extends StatelessWidget {
+  const NkError(this.message, {super.key});
 
   final String message;
 
@@ -292,8 +292,8 @@ class HemoError extends StatelessWidget {
 }
 
 /// Grand champ de saisie arrondi, icône à gauche.
-class HemoField extends StatelessWidget {
-  const HemoField({
+class NkField extends StatelessWidget {
+  const NkField({
     super.key,
     required this.controller,
     required this.hint,
@@ -357,8 +357,8 @@ class HemoField extends StatelessWidget {
 }
 
 /// Pastille sélectionnable (ville, pays…).
-class HemoChip extends StatelessWidget {
-  const HemoChip({
+class NkChip extends StatelessWidget {
+  const NkChip({
     super.key,
     required this.label,
     required this.selected,
@@ -398,8 +398,8 @@ class HemoChip extends StatelessWidget {
 }
 
 /// Carte de choix : icône, titre, légende, coche quand sélectionnée.
-class HemoChoiceCard extends StatelessWidget {
-  const HemoChoiceCard({
+class NkChoiceCard extends StatelessWidget {
+  const NkChoiceCard({
     super.key,
     required this.icon,
     required this.title,
@@ -492,8 +492,8 @@ class HemoChoiceCard extends StatelessWidget {
 }
 
 /// État vide : grande pastille, titre, une ligne, action facultative.
-class HemoEmpty extends StatelessWidget {
-  const HemoEmpty({
+class NkEmpty extends StatelessWidget {
+  const NkEmpty({
     super.key,
     required this.icon,
     required this.title,

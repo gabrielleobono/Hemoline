@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vitallink/core/services/push_notifications_service.dart';
-import 'package:vitallink/core/utils/trip.dart';
-import 'package:vitallink/features/blood_requests/data/models/donor_response.dart';
+import 'package:nkulsave/core/services/push_notifications_service.dart';
+import 'package:nkulsave/core/utils/trip.dart';
+import 'package:nkulsave/features/blood_requests/data/models/donor_response.dart';
 
 void main() {
   group('DonorResponse', () {

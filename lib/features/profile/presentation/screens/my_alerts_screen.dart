@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/hemo_ui.dart';
+import '../../../../core/widgets/nk_ui.dart';
 import '../../../home/presentation/providers/blood_alert_provider.dart';
 import '../../../home/presentation/widgets/blood_alert_card.dart';
 
@@ -19,7 +19,7 @@ class MyAlertsScreen extends ConsumerWidget {
     final alerts = alertsAsync.asData?.value;
     final open = alerts?.where((a) => a.status == 'open').length ?? 0;
 
-    return HemoPage(
+    return NkPage(
       title: 'Mes alertes',
       subtitle: alerts == null || alerts.isEmpty
           ? null
@@ -29,11 +29,11 @@ class MyAlertsScreen extends ConsumerWidget {
       body: alertsAsync.when(
         data: (alerts) {
           if (alerts.isEmpty) {
-            return HemoEmpty(
+            return NkEmpty(
               icon: Icons.campaign_outlined,
               title: 'Aucune alerte',
               message: 'Besoin de sang pour un proche ? Lancez une alerte.',
-              action: HemoButton(
+              action: NkButton(
                 label: 'Nouvelle alerte',
                 icon: Icons.add_rounded,
                 onPressed: () => context.push(AppRoutes.createEmergency),
@@ -61,7 +61,7 @@ class MyAlertsScreen extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
-        error: (_, _) => const HemoEmpty(
+        error: (_, _) => const NkEmpty(
           icon: Icons.wifi_off_rounded,
           title: 'Pas de connexion',
           message: 'Vos alertes s’afficheront dès le retour du réseau.',
